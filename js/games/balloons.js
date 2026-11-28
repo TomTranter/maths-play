@@ -113,8 +113,9 @@ const balloons = {
         fanfare(); confetti();
         if (perfect) bumpScore(2);
         const up = advance();
-        const p = perfect ? "Perfect!" : praise();
-        banner(up ? "Level up!" : perfect ? "Perfect! +2" : p);
+        // Varied praise like every other game; a round with no mistakes sometimes earns "Perfect!" and always +2.
+        const p = perfect && lastPraise !== "Perfect!" && Math.random() < 0.25 ? (lastPraise = "Perfect!") : praise();
+        banner(up ? "Level up!" : perfect ? `${p} +2` : p);
         afterSpeech(say(up ? `Level up! ${level(balloons).label}` : p, 200), 2000, () => balloons.next());
       });
     }
