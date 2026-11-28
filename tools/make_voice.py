@@ -1,10 +1,10 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["piper-tts==1.8.0", "lameenc==1.9.0", "numpy"]
+# dependencies = ["piper-tts==1.8.0", "lameenc==1.9.0", "numpy", "praat-parselmouth==0.4.7"]
 # ///
 """Record everything the games say, in the Cori voice.
 
-Usage:  uv run tools/make_voice.py
+Usage:  uv run tools/make_voice.py   (--redo=5,9 re-records just those clips; --redo-numbers, --redo-said)
 Needs ~/.cache/piper-voices/en_GB-cori-high.onnx(.json) from huggingface.co/rhasspy/piper-voices.
 Writes audio/cori/*.mp3 and audio/cori/manifest.json ({clip key: file}).
 
@@ -445,15 +445,55 @@ def recipe(voice, text: str, k: str, speed: float):
     return said, STEADY if steady else {}, 5 if steady else 1, SLOWER if any(sl for _, (_, _, sl) in picked) else speed
 
 
-def best_take(voice, text: str, speed: float, takes: int, settings=None):
+# Bare numbers whose "eye" vowel Cori sometimes wobbles: in some takes of "5" the open "ah" sags towards
+# "er" before gliding to "ee", which Tom heard as "firve". These get many takes, chosen by glide().
+GLIDE = {"5"}
+
+
+def glide(pcm: np.ndarray, rate: int) -> float:
+    """How far the first formant (mouth openness) sags in the "ah" of an "eye" vowel before it glides to "ee":
+    0 is a steady "ah" (good, like "nine"); 0.25 or more sounds like "er". Uses Praat's formant tracker on the
+    longest voiced stretch; a 5-frame median drops one-frame tracking glitches."""
+    import parselmouth
+
+    s = parselmouth.Sound(pcm.astype(np.float64) / 32768, sampling_frequency=rate)
+    pitch, fm, loud = s.to_pitch(time_step=0.005), s.to_formant_burg(time_step=0.005, maximum_formant=5500), s.to_intensity(time_step=0.005)
+    ts = [t for t in pitch.xs() if not np.isnan(pitch.get_value_at_time(t)) and loud.get_value(t) > loud.values.max() - 18]
+    if len(ts) < 10:
+        return 1.0
+    runs, cur = [], [ts[0]]
+    for a, b in itertools.pairwise(ts):
+        if b - a < 0.012:
+            cur.append(b)
+        else:
+            runs.append(cur)
+            cur = [b]
+    runs.append(cur)
+    run = max(runs, key=len)
+    smooth = lambda a: np.array([np.nanmedian(a[max(0, i - 2): i + 3]) for i in range(len(a))])
+    f1 = smooth(np.array([fm.get_value_at_time(1, t) for t in run]))
+    f2 = smooth(np.array([fm.get_value_at_time(2, t) for t in run]))
+    start = max(1, len(run) // 10)
+    up = np.flatnonzero(f2[start:] > 1800)  # where the glide to "ee" begins
+    ah = f1[start: start + (int(up[0]) if len(up) else len(run) // 2)]
+    if len(ah) < 3:
+        return 1.0
+    top = np.nanpercentile(ah, 90)
+    return float((top - np.nanmin(ah)) / top)
+
+
+def best_take(voice, text: str, speed: float, takes: int, settings=None, score=None):
     """Cori sometimes drags out or clips a word at random. Render several takes and keep the one
-    with the most typical spoken length."""
+    with the most typical spoken length (or, given score, the lowest-scoring take of near-typical length)."""
     renders = []
     for _ in range(takes):
         ch = list(voice.synthesize(text, syn_config=SynthesisConfig(length_scale=speed, **(settings or {}))))
         renders.append((np.frombuffer(b"".join(c.audio_int16_bytes for c in ch), dtype="<i2"), ch[0].sample_rate))
     lengths = [spoken_length(p, r) for p, r in renders]
     mid = float(np.median(lengths))
+    if score:
+        typical = [i for i, x in enumerate(lengths) if abs(x - mid) <= 0.15 * mid]
+        return renders[min(typical, key=lambda i: score(*renders[i]))]
     return renders[int(np.argmin([abs(x - mid) for x in lengths]))]
 
 
@@ -501,18 +541,22 @@ def main() -> None:
     total = 0
     redo_numbers = "--redo-numbers" in sys.argv
     redo_said = "--redo-said" in sys.argv  # after changing SAY: re-record the lines that use those words
+    redo = {k for a in sys.argv if a.startswith("--redo=") for k in a[7:].split(",")}  # e.g. --redo=5 for one clip
     for i, (k, (text, speed)) in enumerate(clips.items()):
         name = filename(k)
         is_number = bool(NUMBER_KEY.match(k)) or k in STEPS
         said = not is_number and any(w in SAY for w in k.split())
-        if (OUT / name).exists() and not (redo_numbers and is_number) and not (redo_said and said):  # resumable
+        if (OUT / name).exists() and not (redo_numbers and is_number) and not (redo_said and said) and k not in redo:  # resumable
             manifest[k] = name
             total += (OUT / name).stat().st_size
             continue
         spoken = re.sub(r"\b(2|5|10)s\b", lambda m: STEPS[m.group(0)], text)  # "Count in 5s" -> "fives"
         if is_number:
             # bare numbers are heard most often and on their own, so take extra care with them
-            raw, rate = best_take(voice, spoken, speed, 9 if k.rstrip("p") in MARKED else 5)
+            if k in GLIDE:
+                raw, rate = best_take(voice, spoken, speed, 40, score=glide)
+            else:
+                raw, rate = best_take(voice, spoken, speed, 9 if k.rstrip("p") in MARKED else 5)
             pcm = trim_gentle(raw, rate)
         else:
             spoken, settings, takes, speed = recipe(voice, spoken, k, speed)
