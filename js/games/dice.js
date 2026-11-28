@@ -23,6 +23,7 @@ const dice = {
     { label: "One dice", kind: "one" },
     { label: "Two dice", kind: "two" },
     { label: "Make the total", kind: "make" },
+    { label: "Three dice", kind: "three" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <g transform="translate(10 22) rotate(-10 24 24) scale(.48)">${diceSVG(5).replace(/<\/?svg[^>]*>/g, "")}</g>
@@ -50,6 +51,8 @@ const dice = {
     }
     .dice-make { gap: clamp(6px, 2vw, 20px); }
     .dice-make .dice-face { width: min(21vw, 22vh, 170px); }
+    .dice-three .dice-face { width: min(26vw, 24vh, 170px); }
+    @supports (container-type: size) { .app .dice-three .dice-face { width: min(28cqw, 80cqh, 170px); } }
     .dice-btn { padding: 6px; display: grid; place-items: center; }
     .dice-btn svg { width: 100%; height: 100%; }
   `,
@@ -74,6 +77,14 @@ const dice = {
       </div>`));
       setInstruction("How many dots <b>altogether</b>?", "How many dots altogether?");
       choices(s, distractors(s, 2, 12, [-2, -1, 1, 2]), `Count on from ${Math.max(a, b)}.`, `Yes! ${a} + ${b} = ${s}`, `Yes! ${a} and ${b} make ${s}.`);
+      return;
+    }
+    if (L.kind === "three") {
+      const ds = [rand(1, 6), rand(1, 6), rand(1, 6)], s = ds[0] + ds[1] + ds[2];
+      newTask({ answer: s });
+      stage.replaceChildren(h(`<div class="dice-row dice-three">${ds.map((n) => `<div class="dice-face dice-roll" role="img" aria-label="a dice">${diceSVG(n)}</div>`).join("")}</div>`));
+      setInstruction("How many dots on <b>three</b> dice?", "How many dots altogether on the three dice?");
+      choices(s, distractors(s, 3, 18, [-2, -1, 1, 2]), "Add two dice first, then add the last one.", `Yes! ${ds.join(" + ")} = ${s}`, `Yes! There are ${s} dots altogether.`);
       return;
     }
     // Make the total: target T = a + b, one dice (a) shown, find b. b is always 1–6.
@@ -119,6 +130,8 @@ const dice = {
     for (let n = 1; n <= 6; n++) lines.push(`Yes! ${diceDots(n)}`, `Count on from ${n}.`);
     for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) lines.push(`Yes! ${a} and ${b} make ${a + b}.`);
     for (let T = 2; T <= 12; T++) lines.push(`We need ${T} altogether.`, `Stop at ${T}.`);
+    lines.push("How many dots altogether on the three dice?", "Add two dice first, then add the last one.");
+    for (let s = 3; s <= 18; s++) lines.push(`Yes! There are ${s} dots altogether.`);
     return lines;
   },
 

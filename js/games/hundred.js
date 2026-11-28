@@ -2,6 +2,8 @@
 // NC Y1: count in multiples of twos, fives and tens; given a number, identify one more and one less.
 "use strict";
 
+const hundredWord = (by) => (by === 1 ? "one" : "ten");
+
 const hundred = {
   id: "hundred", name: "Hundred Square", strand: "Counting in 2s, 5s & 10s",
   levels: [
@@ -9,6 +11,7 @@ const hundred = {
     { label: "Count in 5s", step: 5 },
     { label: "Count in 2s", step: 2 },
     { label: "1 more, 1 less", step: 0 },
+    { label: "10 more, 10 less", step: 0, by: 10 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="14" y="4" width="92" height="82" rx="5" fill="#1d3557"/>
@@ -42,15 +45,26 @@ const hundred = {
       };
       setInstruction(`Count in <b>${L.step}s</b>. Tap the next number!`, `Count in ${L.step}s. ${t.shown.join(", ")}. What comes next?`);
     } else {
+      const by = L.by || 1;                     // 1 more / 1 less, or (last level) 10 more / 10 less
       const more = Math.random() < 0.5;
-      const ref = more ? rand(1, 99) : rand(2, 100);
-      t.ref = ref; t.more = more; t.ans = more ? ref + 1 : ref - 1;
+      const ref = more ? rand(1, 100 - by) : rand(by + 1, 100);
+      t.ref = ref; t.more = more; t.by = by; t.ans = more ? ref + by : ref - by;
       cell(ref).classList.add("ref");
-      $("ground").replaceChildren(h(`<div class="tray"><div class="box sm filled">${ref}</div><span class="sign on">${more ? "+1" : "−1"}</span><div class="box sm">?</div></div>`));
+      $("ground").replaceChildren(h(`<div class="tray"><div class="box sm filled">${ref}</div><span class="sign on">${more ? "+" : "−"}${by}</span><div class="box sm">?</div></div>`));
       t.box = $("ground").querySelector(".box:last-child");
-      const word = more ? "more" : "less";
-      setInstruction(`What is one <b>${word}</b> than ${ref}?`, `What is one ${word} than ${ref}? Find it on the square.`);
+      const word = more ? "more" : "less", num = hundredWord(by);
+      setInstruction(`What is ${num} <b>${word}</b> than ${ref}?`, `What is ${num} ${word} than ${ref}? Find it on the square.`);
     }
+  },
+  // Only the sentences the last level adds (the other levels' lines are in tools/make_voice.py).
+  voiceLines() {
+    const lines = ["Then look at the number just below it.", "Then look at the number just above it.", "Find it on the square."];
+    for (let r = 1; r <= 100; r++) {
+      if (r <= 90) lines.push(`What is ten more than ${r}?`, `Ten more than ${r} is ${r + 10}.`);
+      if (r >= 11) lines.push(`What is ten less than ${r}?`, `Ten less than ${r} is ${r - 10}.`);
+      lines.push(`Find ${r}.`);
+    }
+    return lines;
   },
   tap(e) {
     const b = e.target.closest("button");
@@ -78,10 +92,12 @@ const hundred = {
       if (n === t.ans) {
         t.box.textContent = n; t.box.classList.add("filled");
         b.classList.add("lit");
-        win(b, `${t.ref} ${t.more ? "+" : "−"} 1 = ${n}`, `Yes! One ${t.more ? "more" : "less"} than ${t.ref} is ${n}`);
+        const num = hundredWord(t.by);
+        win(b, `${t.ref} ${t.more ? "+" : "−"} ${t.by} = ${n}`, `Yes! ${num[0].toUpperCase() + num.slice(1)} ${t.more ? "more" : "less"} than ${t.ref} is ${n}`);
       } else if (n !== t.ref) {
         shakeEl(b);
-        miss(`Find ${t.ref}. Then look at the number ${t.more ? "after" : "before"} it.`);
+        if (t.by === 1) miss(`Find ${t.ref}. Then look at the number ${t.more ? "after" : "before"} it.`);
+        else miss(`Find ${t.ref}. Then look at the number just ${t.more ? "below" : "above"} it.`);
         if (t.mistakes >= 2) t.cell(t.ans).classList.add("hint");
       }
     }

@@ -35,7 +35,12 @@ const coins = {
     { label: "Up to 10p", coins: [1, 2, 5], lo: 3, max: 10 },
     { label: "Up to 20p", coins: [1, 2, 5, 10], lo: 8, max: 20 },
     { label: "Up to 50p", coins: [1, 2, 5, 10, 20], lo: 15, max: 50 },
+    { label: "Up to 100p", coins: [1, 2, 5, 10, 20, 50], lo: 35, max: 100, countLo: 20, six: true },
   ],
+  css: `
+    .shop.coins-six { --k: 1.1; }
+    @media (min-width: 700px) and (min-height: 700px) { .shop.coins-six { --k: 1.5; } }
+  `,
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <defs><radialGradient id="tile-cu" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#f3b07a"/><stop offset="1" stop-color="#b8662e"/></radialGradient>
     <radialGradient id="tile-ag" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#aab2bd"/></radialGradient></defs>
@@ -47,6 +52,7 @@ const coins = {
     const kind = Math.random() < 0.6 ? "pay" : "count";
     const t = newTask({ kind, purse: [] });
     const shop = h('<div class="shop"></div>');
+    if (L.six) shop.classList.add("coins-six"); // six coins in the bank: a little smaller so they need less room
     const purse = h('<div class="purse" aria-label="Purse"></div>');
     t.purseEl = purse;
     $("stage").replaceChildren(shop);
@@ -79,7 +85,7 @@ const coins = {
       do {
         set = Array.from({ length: rand(2, 4) }, () => pick(L.coins));
         total = set.reduce((a, b) => a + b, 0);
-      } while (total > L.max || total < 3);
+      } while (total > L.max || total < (L.countLo || 3));
       set.sort((a, b) => b - a);
       t.purse = set; t.total = total;
       shop.append(purse);
@@ -105,6 +111,24 @@ const coins = {
     else { shakeEl(t.purseEl); miss(total < t.price ? "Not enough money yet." : "Too much! Take a coin back."); }
   },
 };
+// Lines only the last level says (the others are in tools/make_voice.py).
+coins.voiceLines = () => {
+  const L = coins.levels.at(-1), lines = [];
+  for (let p = 51; p <= L.max; p++) { // prices up to 50p are already recorded
+    for (const it of SHOP_ITEMS) lines.push(`The ${it.name} costs ${p}p.`);
+    lines.push(`Put ${p}p in the purse.`, `That's ${p}p.`);
+  }
+  // every set the purse can show: 2–4 coins, biggest first
+  const vals = [...L.coins].sort((a, b) => b - a);
+  const sets = (n, from) => (n === 0 ? [[]] : vals.slice(from).flatMap((v, i) => sets(n - 1, from + i).map((r) => [v, ...r])));
+  for (const n of [2, 3, 4]) for (const set of sets(n, 0)) {
+    const total = set.reduce((a, b) => a + b, 0);
+    if (total < L.countLo || total > L.max) continue;
+    const names = set.map((v) => v + "p");
+    lines.push(`${names.slice(0, -1).join(", ")} and ${names.at(-1)} make ${total}p.`);
+  }
+  return lines;
+};
 // Plays the right answer through the real controls (used by ?selftest).
 coins.test = {
   answer() {
@@ -117,4 +141,4 @@ coins.test = {
     tapCheck();
   },
 };
-GAMES.coins = coins;
+addGame(coins);

@@ -30,6 +30,8 @@ const FRACTIONS_ROUNDS = [
   [4, 6, 8, 10, 12].map((n) => [n, 2, 1]),
   [[6, 3, 1], [9, 3, 1], [12, 3, 1], [8, 4, 1], [12, 4, 1]], // at least 2 on each plate
   [4, 8, 12].flatMap((n) => [[n, 4, 3], [n, 4, 2]]),
+  // Bigger amounts, every fraction: up to 20 treats and no more than 6 on a plate, so the plates still fit.
+  [[15, 3, 1], [18, 3, 1], [16, 4, 1], [20, 4, 1], [16, 4, 2], [20, 4, 2], [16, 4, 3], [20, 4, 3]],
 ];
 // How to name "m out of d plates" in words.
 function fractionsName(d, m) {
@@ -51,6 +53,7 @@ const fractions = {
     { label: "Find half", lvl: 0 },
     { label: "Thirds and quarters", lvl: 1 },
     { label: "Three quarters", lvl: 2 },
+    { label: "Bigger amounts", lvl: 3 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <ellipse cx="32" cy="66" rx="26" ry="11" fill="#fff" stroke="#1d3557" stroke-width="3"/>
@@ -149,7 +152,7 @@ const fractions = {
     t.tag.textContent = `${sym} of ${t.N}`;
     const each = `Each plate has ${fractionsName(t.D, 1)}.`;
     const q = `What is ${name} of ${t.N}?`;
-    const wrongs = distractors(a, 1, 12, [-1, 1, -2, 2, 3], t.M > 1 ? [t.k, t.N] : [t.N]);
+    const wrongs = distractors(a, 1, Math.max(12, t.N), [-1, 1, -2, 2, 3], t.M > 1 ? [t.k, t.N] : [t.N]);
     if (t.M > 1) {
       t.platesEl.classList.add("fractions-picking");
       t.plateEls.slice(0, t.M).forEach((p) => p.classList.add("fractions-on"));

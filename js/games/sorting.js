@@ -30,12 +30,14 @@ const SORTING_SETS = {
   sides: { labels: ["3 sides", "4 sides"], said: "3 sides and 4 sides", hint: "Count the sides." },
   oddeven: { labels: ["Odd", "Even"], said: "odd and even", hint: "Look at the dots. Does every dot have a partner?" },
   twenty: { labels: ["Less than 20", "More than 20"], said: "less than 20 and more than 20", hint: "Is it more than 20, or less than 20?" },
+  oddeven100: { labels: ["Odd", "Even"], said: "odd and even", hint: "Look at the ones. Even numbers end in 0, 2, 4, 6 or 8." },
 };
 const SORTING_WIN = {
   pics: "Yes! All sorted. Animals in one basket, fruit in the other.",
   sides: "Yes! All sorted. Triangles have 3 sides.",
   oddeven: "Yes! All sorted. Even numbers make pairs.",
   twenty: "Yes! All sorted.",
+  oddeven100: "Yes! All sorted. Even numbers end in 0, 2, 4, 6 or 8.",
 };
 const sortingOddFact = (n) => `${n} is ${n % 2 ? "odd" : "even"}.`;
 const sortingTwentyFact = (n) => `${n} is ${n < 20 ? "less" : "more"} than 20.`;
@@ -58,6 +60,7 @@ const sorting = {
     { label: "Pictures", kind: "pics" },
     { label: "Odd and even", kind: "oddeven" },
     { label: "Compare with 20", kind: "twenty" },
+    { label: "Odd and even to 100", kind: "oddeven100" }, // two-digit numbers, no dots: look at the ones digit
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[8, 64].map((x) => `<path d="M${x} 50 h48 l-6 32 h-36 z" fill="#d9a95c" stroke="#7a5128" stroke-width="3" stroke-linejoin="round"/><path d="M${x + 3} 62 h42 M${x + 5} 72 h38" stroke="#b07a43" stroke-width="2.5"/>`).join("")}
@@ -114,6 +117,10 @@ const sorting = {
         .map(([cat, pts], i) => ({ cat, svg: sortingSvg(`<polygon points="${pts}" fill="${SORTING_COLS[i]}" ${SORTING_INK} stroke-width="3"/>`), fact: `This shape has ${cat + 3} sides.` }));
     } else if (kind === "oddeven") {
       const nums = Array.from({ length: 20 }, (_, i) => i + 1);
+      items = sortingDeal(nums.filter((n) => n % 2), nums.filter((n) => n % 2 === 0))
+        .map((n) => ({ cat: n % 2 ? 0 : 1, n, fact: sortingOddFact(n) }));
+    } else if (kind === "oddeven100") {
+      const nums = Array.from({ length: 79 }, (_, i) => i + 21); // 21..99
       items = sortingDeal(nums.filter((n) => n % 2), nums.filter((n) => n % 2 === 0))
         .map((n) => ({ cat: n % 2 ? 0 : 1, n, fact: sortingOddFact(n) }));
     } else {
@@ -177,7 +184,7 @@ const sorting = {
     }
     SORTING_PICS.forEach((p) => lines.push(p.fact));
     lines.push("This shape has 3 sides.", "This shape has 4 sides.");
-    for (let n = 1; n <= 20; n++) lines.push(sortingOddFact(n));
+    for (let n = 1; n <= 99; n++) lines.push(sortingOddFact(n));
     SORTING_TWENTY_NUMS.forEach((n) => lines.push(sortingTwentyFact(n)));
     return lines;
   },
