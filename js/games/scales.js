@@ -9,6 +9,7 @@ const scales = {
     { label: "Marks in 10s", step: 10 },
     { label: "Marks in 5s", step: 5 },
     { label: "Marks in 2s", step: 2 },
+    { label: "Numbers in 20s", step: 5, every: 20 }, // only every 20 is written: work out the tens too
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="22" y="6" width="16" height="66" rx="8" fill="#fff" stroke="#1d3557" stroke-width="3"/><rect x="26" y="34" width="8" height="40" fill="#ff4d6d"/><circle cx="30" cy="76" r="10" fill="#ff4d6d" stroke="#1d3557" stroke-width="3"/>
@@ -22,6 +23,8 @@ const scales = {
     const step = L.step, max = step === 2 ? 50 : 100; // marks in 2s on a 0–100 scale would be too crowded
     let value = rand(1, max / step - 1) * step;
     if (step === 10 && Math.random() < 0.3) value = rand(1, 9) * 10;
+    const every = L.every || 10; // how often a number is written
+    if (every === 20) while (value % 20 === 0) value = rand(1, 19) * 5; // never on a written number
     const t = newTask({ kind, value, step });
     // vertical scale: 0 at the bottom (y=250), 100 at the top (y=30)
     const y = (v) => 250 - (220 * v) / max;
@@ -29,7 +32,7 @@ const scales = {
     for (let v = 0; v <= max; v += step) {
       const major = v % 10 === 0;
       marks.push(`<line x1="${kind === "temp" ? 112 : 70}" y1="${y(v)}" x2="${(kind === "temp" ? 112 : 70) + (major ? 26 : 14)}" y2="${y(v)}" stroke="#1d3557" stroke-width="${major ? 3 : 2}"/>`);
-      if (major && (step !== 10 || v % 20 === 0 || v === 100 || true)) marks.push(`<text x="${(kind === "temp" ? 112 : 70) + 34}" y="${y(v) + 7}" class="scale-num">${v}</text>`);
+      if (v % every === 0) marks.push(`<text x="${(kind === "temp" ? 112 : 70) + 34}" y="${y(v) + 7}" class="scale-num">${v}</text>`);
     }
     let body;
     if (kind === "temp") {
@@ -48,9 +51,10 @@ const scales = {
     const unit = kind === "temp" ? "degrees" : "millilitres";
     if (kind === "temp") setInstruction("What <b>temperature</b> is it?", `What temperature is it? Each mark is ${step}.`);
     else setInstruction("How much <b>water</b> is in the jug?", `How much water is in the jug? Each mark is ${step}.`);
-    const odd = value % 10 && step !== 10 ? [Math.floor(value / 10) * 10 + (value % 10) / step] : []; // counting marks as ones
+    const odd = every === 20 ? [Math.floor(value / 20) * 20 + (value % 20) / step] // counting marks as ones from the written number
+      : value % 10 && step !== 10 ? [Math.floor(value / 10) * 10 + (value % 10) / step] : []; // counting marks as ones
     choices(value, distractors(value, 0, max, [-step, step, -2 * step, 2 * step], odd),
-      `Find the nearest ten, then count on in ${step}s.`, `${value} ${kind === "temp" ? "°C" : "ml"}`,
+      every === 20 ? "Find the nearest number, then count on in 5s." : `Find the nearest ten, then count on in ${step}s.`, `${value} ${kind === "temp" ? "°C" : "ml"}`,
       kind === "temp" ? `Yes! It's ${value} degrees.` : `Yes! There are ${value} millilitres.`,
       { fmt: (n) => `${n}${kind === "temp" ? "°" : " ml"}`, wide: true });
     t.unit = unit;
@@ -59,5 +63,12 @@ const scales = {
 // Plays the right answer through the real controls (used by ?selftest).
 scales.test = {
   answer() { const t = task; tapChoice(t.kind === "temp" ? `${t.value}°` : `${t.value} ml`); },
+};
+// Every sentence the game says (the first three levels' lines are also in tools/make_voice.py).
+scales.voiceLines = () => {
+  const lines = ["What temperature is it?", "How much water is in the jug?", "Find the nearest number, then count on in 5s."];
+  for (const step of [10, 5, 2]) lines.push(`Each mark is ${step}.`, `Find the nearest ten, then count on in ${step}s.`);
+  for (let v = 0; v <= 100; v++) if (v % 2 === 0 || v % 5 === 0) lines.push(`It's ${v} degrees.`, `There are ${v} millilitres.`);
+  return lines;
 };
 GAMES.scales = scales;

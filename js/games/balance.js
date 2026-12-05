@@ -19,6 +19,7 @@ const balance = {
     { label: "Heavier, lighter", kind: "weigh" },
     { label: "Balance to 10", kind: "eq", max: 10 },
     { label: "Balance to 20", kind: "eq", max: 20 },
+    { label: "Balance to 50", kind: "eq", max: 50 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="57" y="25" width="6" height="55" fill="#7a5128"/><rect x="40" y="78" width="40" height="7" rx="3" fill="#7a5128"/>
@@ -51,7 +52,11 @@ const balance = {
     } else {
       let lhs, c;
       if (L.max === 10) { const s = rand(4, 10); lhs = [s]; c = rand(1, s - 1); }
-      else { const s = rand(11, 20); const a = rand(Math.max(1, s - 10), Math.min(10, s - 1)); lhs = [a, s - a]; c = rand(Math.max(1, s - 10), Math.min(10, s - 1)); }
+      else if (L.max === 50) {
+        // a two-digit number and some ones on the left; a two-digit number and up to 19 more on the right
+        const s = rand(21, 50), b = rand(1, 9), d = rand(2, 19);
+        lhs = [s - b, b]; c = s - d;
+      } else { const s = rand(11, 20); const a = rand(Math.max(1, s - 10), Math.min(10, s - 1)); lhs = [a, s - a]; c = rand(Math.max(1, s - 10), Math.min(10, s - 1)); }
       const s = lhs.reduce((x, y) => x + y, 0), d = s - c;
       Object.assign(t, { s, c, d });
       t.left = lhs.map((n) => ({ n })); t.right = [{ n: c }, { q: true }];
@@ -59,7 +64,7 @@ const balance = {
       balance.tiltTo(balance.numTilt());
       balance.showEq();
       setInstruction("Make it <b>balance</b>!", "Make it balance! What goes in the empty space?");
-      const opts = shuffle([d, ...distractors(d, 1, 10, [-1, 1, -2, 2, 3])]);
+      const opts = shuffle([d, ...(L.max === 50 ? distractors(d, 1, 29, [-1, 1, -2, 2, 10, -10]) : distractors(d, 1, 10, [-1, 1, -2, 2, 3]))]);
       opts.forEach((n) => {
         const b = h(`<button class="choice">${n}</button>`);
         b.onclick = () => balance.tryNumber(n, b);
@@ -144,6 +149,12 @@ const balance = {
       balance.tiltTo(balance.numTilt());
       busy = false; // ready for another go while the scale swings back
     }, 900);
+  },
+  // Only the new Balance to 50 level's lines; the others are in tools/make_voice.py.
+  voiceLines() {
+    const lines = [];
+    for (let n = 21; n <= 50; n++) lines.push(`Yes! Both sides make ${n}.`);
+    return lines;
   },
 };
 // Plays the right answer through the real controls (used by ?selftest).

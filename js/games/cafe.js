@@ -20,6 +20,7 @@ const cafe = {
     { label: "Add two prices", kind: "add" },
     { label: "Change from 10p and 20p", kind: "change", pounds: false },
     { label: "Pounds and change", kind: "change", pounds: true },
+    { label: "Bigger change", kind: "big" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true"><g transform="translate(4 8) scale(.6)">${CAFE_ITEMS.cake.replace(/<\/?svg[^>]*>/g, "")}</g><g transform="translate(56 8) scale(.6)">${CAFE_ITEMS.juice.replace(/<\/?svg[^>]*>/g, "")}</g>
     <rect x="22" y="62" width="76" height="22" rx="11" fill="#ffd23f" stroke="#e0a800" stroke-width="2"/><text x="60" y="79" text-anchor="middle" font-size="16" font-weight="800" fill="#1d3557" font-family="Baloo 2, sans-serif">7p + 5p</text></svg>`,
@@ -38,6 +39,7 @@ const cafe = {
       choices(s, distractors(s, 2, 25, [-1, 1, -2, 2, 10]), "Start with the bigger price and count on.", `${a}p + ${b}p = ${s}p`, `Yes! ${a}p and ${b}p is ${s}p.`, { fmt: (n) => n + "p" });
       return;
     }
+    if (L.kind === "big") return cafe.nextBig();
     const pounds = L.pounds;
     const paid = pounds ? pick([5, 10]) : pick([10, 20]);
     const price = rand(1, paid - 1), change = paid - price;
@@ -52,6 +54,41 @@ const cafe = {
     choices(change, distractors(change, 1, paid, [-1, 1, -2, 2]), `Count up from ${moneySay(price, pounds)} to ${moneySay(paid, pounds)}.`,
       `Change: ${money(change, pounds)}`, `Yes! ${moneySay(price, pounds)} and ${moneySay(change, pounds)} make ${moneySay(paid, pounds)}.`,
       { fmt: (n) => money(n, pounds) });
+  },
+  // Bigger change: pay with 50p (any price from 11p) or £1 (prices in 5s); the change is in pence.
+  bigSay: (v) => (v === 100 ? "1 pound" : `${v}p`),
+  nextBig() {
+    const paid = pick([50, 100]);
+    const price = paid === 50 ? rand(11, 49) : 5 * rand(2, 19), change = paid - price;
+    Object.assign(task, { answer: change, pounds: false });
+    const item = pick(Object.keys(CAFE_ITEMS));
+    const coin = paid === 50 ? `<div class="coin-pay">${coinSVG(50)}</div>` : `<div class="coin-pay">${cafe.poundCoin()}</div>`;
+    $("stage").replaceChildren(h(`<div class="cafe">${cafe.card(item, price)}<span class="cafe-op">paid with</span>${coin}</div>`));
+    setInstruction(`You pay <b>${paid === 50 ? "50p" : "£1"}</b>. How much <b>change</b>?`, cafe.bigLine(price, paid));
+    const deltas = paid === 50 ? [-1, 1, -10, 10, -2, 2] : [-5, 5, -10, 10];
+    choices(change, distractors(change, 1, paid - 1, deltas), `Count up from ${price}p to ${cafe.bigSay(paid)}.`,
+      `Change: ${change}p`, `Yes! ${price}p and ${change}p make ${cafe.bigSay(paid)}.`, { fmt: (n) => n + "p" });
+  },
+  bigLine: (price, paid) => `It costs ${price}p. You pay with ${cafe.bigSay(paid)}. How much change?`,
+  // A £1 coin: twelve-sided, gold rim and silver centre (sized like the 50p next to it in Coin Shop).
+  poundCoin() {
+    const pts = (r) => Array.from({ length: 12 }, (_, k) => { const a = (k * Math.PI) / 6 + Math.PI / 12; return `${(r * Math.cos(a)).toFixed(1)},${(r * Math.sin(a)).toFixed(1)}`; }).join(" ");
+    return `<svg viewBox="-26 -26 52 52" style="width: calc(52px * var(--k))" aria-hidden="true">
+      <polygon points="${pts(24)}" fill="#e9c03b" stroke="#9a7412" stroke-width="2" stroke-linejoin="round"/>
+      <circle r="15" fill="#d9dde3" stroke="#9a7412" stroke-width="1.5"/>
+      <text class="coin-text" y="5" text-anchor="middle" font-size="15">£1</text>
+    </svg>`;
+  },
+  // Only the new Bigger change level's lines; the others are in tools/make_voice.py.
+  voiceLines() {
+    const lines = [];
+    const prices = (paid) => (paid === 50 ? Array.from({ length: 39 }, (_, i) => i + 11) : Array.from({ length: 18 }, (_, i) => 5 * (i + 2)));
+    for (const paid of [50, 100]) {
+      for (const p of prices(paid)) {
+        lines.push(cafe.bigLine(p, paid), `Count up from ${p}p to ${cafe.bigSay(paid)}.`, `Yes! ${p}p and ${paid - p}p make ${cafe.bigSay(paid)}.`);
+      }
+    }
+    return lines;
   },
 };
 // Plays the right answer through the real controls (used by ?selftest).

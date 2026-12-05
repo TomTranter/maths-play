@@ -19,6 +19,7 @@ const calendar = {
     { label: "Days in order", kind: "missing" },
     { label: "Before, after, tomorrow", kind: "relative" },
     { label: "Months and seasons", kind: "months" },
+    { label: "Trickier dates", kind: "tricky" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[0, 1, 2, 3, 4].map((i) => `<circle cx="${20 + i * 20}" cy="${52 - (i % 2) * 6}" r="12" fill="${i === 4 ? "#2ec27e" : "#8ee07a"}" stroke="#3f8f33" stroke-width="2.5"/>`).join("")}
@@ -68,6 +69,31 @@ const calendar = {
         setInstruction(`Today is <b>${day}</b>. What day is ${kind}?`, `If today is ${day}, what day is ${kind}?`);
         calendar.wordChoices(ans, opts, kind === "tomorrow" ? "Tomorrow is the next day." : "Yesterday was the day before.", ans, kind === "tomorrow" ? `Yes! Tomorrow is ${ans}.` : `Yes! Yesterday was ${ans}.`);
       }
+    } else if (L.kind === "tricky") {
+      // A month missing from the middle, the month before, or two days on / two days back.
+      const which = pick(["missing", "before", "days"]);
+      if (which === "missing") {
+        const start = rand(0, 11), hole = rand(1, 4), m = (start + hole) % 12, ans = MONTHS[m], prev = MONTHS[(m + 11) % 12];
+        const show = Array.from({ length: 6 }, (_, k) => MONTHS[(start + k) % 12]);
+        $("stage").replaceChildren(h(calendar.caterpillar(show, hole)));
+        setInstruction("Which <b>month</b> is missing?", "Which month is missing from the caterpillar?");
+        calendar.wordChoices(ans, others(MONTHS, ans, [1, 11, 2, 10].map((d) => MONTHS[(m + d) % 12])), "Which month is missing?", ans, `Yes! ${ans} comes after ${prev}.`);
+      } else if (which === "before") {
+        const m = rand(0, 11), month = MONTHS[m], ans = MONTHS[(m + 11) % 12];
+        const show = Array.from({ length: 6 }, (_, k) => MONTHS[(m - 1 + k + 12) % 12]);
+        $("stage").replaceChildren(h(calendar.caterpillar(show, 0)));
+        setInstruction(`What month comes <b>before</b> ${month}?`, `What month comes before ${month}?`);
+        calendar.wordChoices(ans, others(MONTHS, ans, [1, 10, 2].map((d) => MONTHS[(m + d) % 12])), `What month comes before ${month}?`, ans, `Yes! ${ans} comes before ${month}.`);
+      } else {
+        const i = rand(0, 6), day = DAYS[i], on = Math.random() < 0.5;
+        const ans = DAYS[(i + (on ? 2 : 5)) % 7];
+        $("stage").replaceChildren(h(calendar.caterpillar(DAYS, -1)));
+        const near = [1, 6, 3, 4, 2, 5].map((d) => DAYS[(i + d) % 7]);
+        const what = on ? "the day after tomorrow" : "the day before yesterday";
+        setInstruction(`Today is <b>${day}</b>. What day is ${what}?`, `If today is ${day}, what day is ${what}?`);
+        calendar.wordChoices(ans, others(DAYS, ans, near), on ? "The day after tomorrow is 2 days on." : "The day before yesterday was 2 days ago.",
+          ans, on ? `Yes! The day after tomorrow is ${ans}.` : `Yes! The day before yesterday was ${ans}.`);
+      }
     } else {
       const m = rand(0, 11), month = MONTHS[m];
       if (Math.random() < 0.5) {
@@ -85,6 +111,20 @@ const calendar = {
       }
     }
   },
+};
+// Lines only the last level says (the others are in tools/make_voice.py).
+calendar.voiceLines = () => {
+  const lines = ["Which month is missing from the caterpillar?", "Which month is missing?",
+    "The day after tomorrow is 2 days on.", "The day before yesterday was 2 days ago."];
+  MONTHS.forEach((m, i) => {
+    const prev = MONTHS[(i + 11) % 12];
+    lines.push(`What month comes before ${m}?`, `${prev} comes before ${m}.`, `${m} comes after ${prev}.`, `That's ${m}.`);
+  });
+  DAYS.forEach((d) => {
+    lines.push(`If today is ${d}, what day is the day after tomorrow?`, `If today is ${d}, what day is the day before yesterday?`,
+      `The day after tomorrow is ${d}.`, `The day before yesterday was ${d}.`, `That's ${d}.`);
+  });
+  return lines;
 };
 // Plays the right answer through the real controls (used by ?selftest).
 calendar.test = {

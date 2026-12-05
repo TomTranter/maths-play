@@ -12,6 +12,7 @@ const arrays = {
     { label: "Count the array", kind: "count" },
     { label: "Times tables", kind: "times" },
     { label: "Make an array", kind: "make" },
+    { label: "Divide", kind: "divide" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<g transform="translate(${14 + (i % 4) * 24} ${8 + Math.floor(i / 4) * 26}) scale(.55)">${FLOWER(FLOWER_COLS[Math.floor(i / 4)]).replace(/<\/?svg[^>]*>/g, "")}</g>`).join("")}</svg>`,
   grid(r, c) {
@@ -25,12 +26,20 @@ const arrays = {
     if (L.kind !== "make") {
       const c = pick([2, 5, 10]), r = rand(2, c === 10 ? 5 : 6), n = r * c;
       Object.assign(t, { r, c, n });
-      const eq = L.kind === "times" ? `<div class="eq">${r} × ${c} = <span class="q">?</span></div>` : "";
+      // Divide: the array is n flowers; ask n ÷ c (how many rows) or n ÷ r (how many in each row).
+      const k = L.kind === "divide" ? pick([r, c]) : 0, ans = k === c ? r : c;
+      Object.assign(t, { k, ans });
+      const eq = L.kind === "times" ? `<div class="eq">${r} × ${c} = <span class="q">?</span></div>`
+        : L.kind === "divide" ? `<div class="eq">${n} ÷ ${k} = <span class="q">?</span></div>` : "";
       const wrap = h(`<div class="arrays">${arrays.grid(r, c)}${eq}</div>`);
       t.wrap = wrap;
       $("stage").replaceChildren(wrap);
-      t.onWin = () => { const e = wrap.querySelector(".eq .q"); if (e) e.textContent = n; };
-      if (L.kind === "count") {
+      t.onWin = () => { const e = wrap.querySelector(".eq .q"); if (e) e.textContent = L.kind === "divide" ? ans : n; };
+      if (L.kind === "divide") {
+        setInstruction(`What is <b>${n} ÷ ${k}</b>?`, `What is ${n} divided by ${k}? ${arrays.divideAsk(t)}`);
+        choices(ans, distractors(ans, 1, 12, [-1, 1, -2, 2], k !== ans ? [k] : []),
+          k === c ? "Count the rows." : "Count the flowers in one row.", `${n} ÷ ${k} = ${ans}`, `Yes! ${n} divided by ${k} is ${ans}.`);
+      } else if (L.kind === "count") {
         setInstruction(`<b>${r}</b> rows of <b>${c}</b>. How many flowers?`, `There are ${r} rows of ${c}. How many flowers altogether? Count in ${c}s.`);
         choices(n, distractors(n, 2, 70, [-c, c, -1, 1]), `Count in ${c}s.`, `Yes! ${n}`, `Yes! ${r} rows of ${c} is ${n}.`);
       } else {
@@ -67,6 +76,20 @@ const arrays = {
       else { shakeEl(wrap.querySelector(".bed-slot")); miss(n < N ? "Not enough flowers yet." : "Too many flowers!"); }
     });
   },
+  divideAsk: (t) => (t.k === t.c ? `There are ${t.c} in each row. How many rows?` : `There are ${t.r} rows. How many in each row?`),
+  // Only the new Divide level's lines; the others are in tools/make_voice.py.
+  voiceLines() {
+    const lines = ["Count the rows.", "Count the flowers in one row."];
+    for (const c of [2, 5, 10]) {
+      for (let r = 2; r <= (c === 10 ? 5 : 6); r++) {
+        const n = r * c, t = { r, c };
+        for (const k of [r, c]) {
+          lines.push(`What is ${n} divided by ${k}? ${arrays.divideAsk({ ...t, k })}`, `Yes! ${n} divided by ${k} is ${k === c ? r : c}.`);
+        }
+      }
+    }
+    return lines;
+  },
   renderMake() {
     const t = task;
     t.wrap.querySelector(".bed-slot").innerHTML = `<div class="bed" style="grid-template-columns: repeat(${t.c}, 1fr); --cols: ${t.c}">${Array.from({ length: t.r * t.c }, () => `<span class="flower">${FLOWER(t.col)}</span>`).join("")}</div>`;
@@ -78,6 +101,7 @@ const arrays = {
 arrays.test = {
   answer() {
     const t = task;
+    if (t.kind === "divide") return tapChoice(t.ans);
     if (t.kind !== "make") return tapChoice(t.n);
     let r = 2;
     while (r <= 10 && (t.N % r || t.N / r > 10)) r++;
