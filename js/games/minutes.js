@@ -75,7 +75,8 @@ const minutes = {
     const wrongs = [
       { text: fmt(hr, 60 - m), hint: MINUTES_HINT.side },
       { text: fmt(hr, pick(near.length ? near : [wrap60(m + 1)])), hint: MINUTES_HINT.minute },
-      { text: fmt(hourOf(past ? hr + 1 : hr - 1), m), hint: past ? MINUTES_HINT.past : MINUTES_HINT.to },
+      // Wrong hour: past the hour (and every digital time) the slip is reading the next hour; for "minutes to" it's the hour just gone.
+      { text: fmt(hourOf(past || L.digital ? hr + 1 : hr - 1), m), hint: past || L.digital ? MINUTES_HINT.past : MINUTES_HINT.to },
     ].filter((w, i, a) => w.text !== answer && a.findIndex((x) => x.text === w.text) === i);
     const g = $("ground"); g.innerHTML = "";
     for (const o of shuffle([{ text: answer }, ...shuffle(wrongs).slice(0, 2)])) {

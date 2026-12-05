@@ -7,6 +7,7 @@ const COLUMNS_NAMES = ["ones", "tens", "hundreds"];
 
 const columns = {
   id: "columns", name: "Column Adding", strand: "Adding in columns", year: 3,
+  slowSecs: 90, // for adaptive levels (#8): up to three columns, each with a spoken step, is a long round
   levels: [
     { label: "Tens and ones", digits: 2, carry: [false, false] },
     { label: "Carry a ten", digits: 2, carry: [true, false] },
