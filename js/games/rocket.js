@@ -18,6 +18,7 @@ const rocket = {
     { label: "Land it: 0 to 20", kind: "place", max: 20, tol: 0 },
     { label: "Land it: 0 to 100", kind: "place", max: 100, tol: 4 },
     { label: "Read the line", kind: "read", max: 100 },
+    { label: "Zoomed-in line", kind: "zoom", max: 20 }, // a 20-long stretch that doesn't start at 0, marks in 1s
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <path d="M8 66 H112" stroke="#1d3557" stroke-width="3"/>${Array.from({ length: 11 }, (_, i) => `<path d="M${8 + i * 10.4} 60 v12" stroke="#1d3557" stroke-width="${i % 5 ? 1.5 : 3}"/>`).join("")}
@@ -29,14 +30,16 @@ const rocket = {
     const L = level(rocket);
     const t = newTask({ L });
     $("ground").replaceChildren();
+    const lo = L.kind === "zoom" ? rand(1, 8) * 10 : 0; // the zoomed-in line runs lo..lo+20
+    t.lo = lo;
     const max = L.max, minorStep = max === 20 ? 1 : L.kind === "read" ? 5 : 10;
     const ticks = [];
     for (let v = 0; v <= max; v += minorStep) {
       const major = v % (max === 20 ? 5 : 10) === 0, x = rocket.x(v, max);
       ticks.push(`<line x1="${x}" y1="${LY - (major ? 16 : 9)}" x2="${x}" y2="${LY + (major ? 16 : 9)}" stroke="#fff" stroke-width="${major ? 4 : 2.5}"/>`);
-      if (major) ticks.push(`<text x="${x}" y="${LY + 52}" text-anchor="middle" class="nl-num">${v}</text>`);
+      if (major) ticks.push(`<text x="${x}" y="${LY + 52}" text-anchor="middle" class="nl-num">${v + lo}</text>`);
     }
-    const wrap = h(`<div class="rocket-line"><svg viewBox="0 0 640 220" role="img" aria-label="Number line from 0 to ${max}">
+    const wrap = h(`<div class="rocket-line"><svg viewBox="0 0 640 220" role="img" aria-label="Number line from ${lo} to ${lo + max}">
       <rect class="nl-hit" x="0" y="0" width="640" height="220" fill="transparent"/>
       <g aria-hidden="true" style="pointer-events:none">${[[90, 22], [150, 64], [226, 30], [300, 72], [362, 20], [430, 56], [470, 14], [610, 70], [40, 84]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 2.5 : 4}" fill="#fff6bf"/>`).join("")}
         <circle cx="546" cy="38" r="22" fill="#f4f1de"/><circle cx="539" cy="32" r="5" fill="#d8d3b8"/><circle cx="555" cy="47" r="4" fill="#d8d3b8"/></g>
@@ -67,6 +70,12 @@ const rocket = {
       t.svg.addEventListener("pointercancel", () => { t.aiming = false; if (!busy) rocket.park(); });
       t.svg.addEventListener("click", (e) => rocket.tapLine(e));
       setInstruction(`Land the rocket on <b>${t.target}</b>`, `Land the rocket on ${t.target}. Tap the number line.`);
+    } else if (L.kind === "zoom") {
+      const N = lo + pick([1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19]); // never on a numbered mark
+      t.target = N;
+      t.rkt.style.transform = `translate(${rocket.x(N - lo, max)}px, ${LY - 22}px)`;
+      setInstruction("What number is the <b>rocket</b> on?", "What number is the rocket on? Each small mark is 1.");
+      choices(N, distractors(N, lo, lo + max, [-1, 1, -2, 2]), "Find the nearest number, then count the small marks.", `Yes! ${N}`, `Yes! The rocket is on ${N}.`);
     } else {
       const N = rand(1, 19) * 5;
       t.target = N;
@@ -112,9 +121,18 @@ const rocket = {
 rocket.test = {
   answer() {
     const t = task;
-    if (t.L.kind === "read") return tapChoice(t.target);
+    if (t.L.kind !== "place") return tapChoice(t.target);
     const box = t.svg.getBoundingClientRect();
     tap(t.svg, box.left + (rocket.x(t.target, t.L.max) / 640) * box.width, box.top + (LY / 220) * box.height);
   },
+};
+// Every sentence the game says (the first three levels' lines are also in tools/make_voice.py).
+rocket.voiceLines = () => {
+  const lines = ["Tap the number line.", "You landed right on it.", "Too far! Go back a bit.", "Not far enough! Go a bit further.",
+    "What number is the rocket on?", "Each small mark is 5.", "Find the nearest ten, then count on in fives.",
+    "Each small mark is 1.", "Find the nearest number, then count the small marks."];
+  for (let n = 1; n < 100; n++) lines.push(`Land the rocket on ${n}.`, `Very close to ${n}.`);
+  for (let n = 5; n < 100; n++) if (n === 5 || n >= 10) lines.push(`The rocket is on ${n}.`); // 5s on "Read the line", 11–99 zoomed in
+  return lines;
 };
 GAMES.rocket = rocket;

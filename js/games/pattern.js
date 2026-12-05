@@ -17,6 +17,7 @@ const pattern = {
     { label: "Colour patterns", kind: "colour" },
     { label: "Shape patterns", kind: "shape" },
     { label: "Number patterns", kind: "number" },
+    { label: "Threes and tens", kind: "number", hard: true },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="4" y="40" width="26" height="22" rx="4" fill="#ff4d6d" stroke="#1d3557" stroke-width="2"/><rect x="10" y="30" width="8" height="12" fill="#1d3557"/>
@@ -29,11 +30,13 @@ const pattern = {
     const t = newTask({ kind: L.kind });
     let cars, answer, options;
     if (L.kind === "number") {
-      const up = Math.random() < 0.6, step = pick(up ? [1, 2, 5, 10] : [1, 2, 10]);
+      const up = Math.random() < 0.6, step = L.hard ? pick([3, 3, 10]) : pick(up ? [1, 2, 5, 10] : [1, 2, 10]);
       const len = 5;
       const startMax = up ? 100 - step * len : 100, startMin = up ? 0 : step * len;
       let a = rand(Math.ceil(startMin / step), Math.floor(startMax / step)) * step;
       if (step === 1) a = rand(up ? 1 : len + 1, up ? 100 - len : 100);
+      // Last level: tens from a number that isn't a ten (23, 33, 43 …), so the ones digit has to stay put.
+      if (L.hard && step === 10) { do { a = up ? rand(1, 49) : rand(51, 99); } while (a % 10 === 0); }
       const seq = Array.from({ length: len + 1 }, (_, i) => a + (up ? 1 : -1) * step * i);
       answer = seq[len];
       cars = seq.slice(0, len).map((n) => `<span class="car-num">${n}</span>`);
@@ -83,11 +86,17 @@ const pattern = {
         if (!ok) { b.disabled = true; shakeEl(b); miss(num ? "Look at how much it changes each time." : "Say the pattern out loud. What comes next?"); return; }
         const m = t.train.querySelector(".mystery");
         m.classList.remove("mystery"); m.innerHTML = num ? `<span class="car-num">${o}</span>` : itemSVG(o);
-        const steps = t.step === 1 ? "ones" : `${t.step}s`;
+        const steps = t.step === 1 ? "ones" : t.step === 3 ? "threes" : `${t.step}s`; // the voice can't say "3s"
         win(b, "Yes!", num ? `Yes! It goes ${t.up ? "up" : "down"} in ${steps}.` : "Yes! The pattern goes on.");
       };
       g.append(b);
     });
+  },
+
+  // Only the sentences the last level adds (the other levels' lines are in tools/make_voice.py).
+  voiceLines() {
+    return ["What comes next?", "Look at how much it changes each time.",
+      "It goes up in threes.", "It goes down in threes.", "It goes up in 10s.", "It goes down in 10s."];
   },
 };
 // Plays the right answer through the real controls (used by ?selftest).

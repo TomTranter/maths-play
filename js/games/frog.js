@@ -21,6 +21,7 @@ const frog = {
     { label: "Add to 10", op: "+", max: 10 },
     { label: "Add to 20", op: "+", max: 20 },
     { label: "Take away", op: "-", max: 20 },
+    { label: "Up to 40", op: "mix", min: 20, max: 40 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="0" y="54" width="120" height="30" rx="12" fill="#4fa3d9"/>
@@ -31,7 +32,9 @@ const frog = {
   next() {
     const L = level(frog);
     let a, b, ans;
-    if (L.op === "+") {
+    const op = L.op === "mix" ? pick(["+", "-"]) : L.op;
+    if (L.op === "mix") ({ a, b, ans } = frog.crossing(op, L.min, L.max));
+    else if (op === "+") {
       b = rand(1, L.max === 10 ? 6 : 9);
       a = rand(L.max === 10 ? 0 : 4, L.max - b);
       ans = a + b;
@@ -41,8 +44,9 @@ const frog = {
       ans = a - b;
     }
     // 11 pads (0–10 numbers wide) that always contain the start and the answer.
-    const lo = rand(Math.max(0, Math.max(a, ans) - 10), Math.min(Math.min(a, ans), L.max - 10));
-    const t = newTask({ a, b, ans, op: L.op, lo, pos: a, hops: 0 });
+    const min = L.min || 0;
+    const lo = rand(Math.max(min, Math.max(a, ans) - 10), Math.min(Math.min(a, ans), L.max - 10));
+    const t = newTask({ a, b, ans, op, lo, pos: a, hops: 0 });
 
     const pads = Array.from({ length: 11 }, (_, i) => {
       const n = lo + i, x = padX(i);
@@ -69,9 +73,33 @@ const frog = {
     $("stage").replaceChildren(river);
     $("ground").replaceChildren();
 
-    const sign = L.op === "+" ? "+" : "−";
-    const word = L.op === "+" ? "add" : "take away";
+    const sign = op === "+" ? "+" : "−";
+    const word = op === "+" ? "add" : "take away";
     setInstruction(`<b>${a} ${sign} ${b}</b> = ?`, `${a} ${word} ${b}. Tap where the frog lands.`);
+  },
+  // Last level: add or take away 2 to 9, numbers 20 to 40, always hopping over a tens number (27 + 5, 32 − 4).
+  crossing(op, min, max) {
+    for (;;) {
+      const b = rand(2, 9);
+      const a = op === "+" ? rand(min, max - b) : rand(min + b, max);
+      const ans = op === "+" ? a + b : a - b;
+      if (Math.floor(a / 10) !== Math.floor(ans / 10)) return { a, b, ans };
+    }
+  },
+  // Only the sentences the last level adds (the other levels' lines are in tools/make_voice.py).
+  voiceLines() {
+    const lines = [];
+    const L = frog.levels[frog.levels.length - 1];
+    for (const op of ["+", "-"]) {
+      const word = op === "+" ? "add" : "take away";
+      for (let b = 2; b <= 9; b++) {
+        for (let a = op === "+" ? L.min : L.min + b; a <= (op === "+" ? L.max - b : L.max); a++) {
+          const ans = op === "+" ? a + b : a - b;
+          if (Math.floor(a / 10) !== Math.floor(ans / 10)) lines.push(`${a} ${word} ${b}.`, `${a} ${word} ${b} is ${ans}.`);
+        }
+      }
+    }
+    return lines;
   },
   place(n) {
     const x = padX(n - task.lo);

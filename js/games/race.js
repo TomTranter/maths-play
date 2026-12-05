@@ -7,6 +7,7 @@ const RACE_ANIMALS = ["rabbit", "tortoise", "fox", "duck", "frog"];
 const RACE_SHORT = ["", "1st", "2nd", "3rd", "4th", "5th"];
 const RACE_WORDS = ["", "first", "second", "third", "fourth", "fifth"];
 const RACE_HINT = "Start at the finish line and count back.";
+const raceRel = (front) => (front ? "just in front of" : "just behind");
 
 // Simple animals facing right (the finish is on the right). viewBox 0 0 60 50.
 function raceSvg(a) {
@@ -40,6 +41,7 @@ const race = {
     { label: "Three runners", kind: "who", n: 3 },
     { label: "Five runners", kind: "place", n: 5 },
     { label: "The podium", kind: "podium", n: 4 },
+    { label: "In front, behind", kind: "behind", n: 4 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="4" y="8" width="112" height="56" rx="10" fill="#c8553d" stroke="#8a3324" stroke-width="3"/>
@@ -142,6 +144,19 @@ const race = {
       setInstruction(`What place did the <b>${a}</b> come?`, `What place did the ${a} come?`);
       choices(p, distractors(p, 1, L.n, [-1, 1, -2, 2]), RACE_HINT, `Yes! ${RACE_SHORT[p]}`, `Yes! The ${a} came ${RACE_WORDS[p]}.`,
         { fmt: (n) => RACE_SHORT[n], wide: true });
+    } else if (L.kind === "behind") {
+      // Last level: who finished just in front of / just behind one animal (its lane is lit up).
+      const front = Math.random() < 0.5;
+      const p = front ? rand(2, L.n) : rand(1, L.n - 1);   // the reference animal's place
+      const ref = order[p - 1], q = front ? p - 1 : p + 1;
+      t.answer = order[q - 1];
+      track.querySelector(`.race-lane[data-animal="${ref}"]`).classList.add("race-ask");
+      const rel = raceRel(front);
+      setInstruction(`Who came <b>${rel}</b> the ${ref}?`, `Who came ${rel} the ${ref}?`);
+      race.animalButtons(lanes, (a, b) => {
+        if (a === t.answer) win(b, `Yes! The ${a} came ${RACE_SHORT[q]}`, `Yes! The ${a} came ${RACE_WORDS[q]}.`);
+        else { b.disabled = true; shakeEl(b); miss(`Find the ${ref}. ${raceCap(rel)} means one place ${front ? "nearer the finish" : "further back"}.`); }
+      });
     } else {
       setInstruction(`Put the animals on the <b>podium</b>`, "Put the animals on the podium. Who came first?");
       t.slots[1].classList.add("race-next");
@@ -175,13 +190,17 @@ const race = {
       for (const a of RACE_ANIMALS) lines.push(`Yes! The ${a} came ${RACE_WORDS[p]}.`);
     }
     for (const a of RACE_ANIMALS) lines.push(`What place did the ${a} come?`);
+    for (const front of [true, false]) {
+      lines.push(`${raceCap(raceRel(front))} means one place ${front ? "nearer the finish" : "further back"}.`);
+      for (const a of RACE_ANIMALS) lines.push(`Who came ${raceRel(front)} the ${a}?`, `Find the ${a}.`);
+    }
     return lines;
   },
 
   test: {
     async answer() {
       const t = task;
-      if (t.kind === "who") return document.querySelector(`#ground .race-pick[data-animal="${t.answer}"]`).click();
+      if (t.kind === "who" || t.kind === "behind") return document.querySelector(`#ground .race-pick[data-animal="${t.answer}"]`).click();
       if (t.kind === "place") return [...document.querySelectorAll("#ground .choice")].find((b) => b.textContent === RACE_SHORT[t.answer]).click();
       for (let p = t.placed; p < 3; p++) {
         document.querySelector(`#ground .race-pick[data-animal="${t.order[p]}"]`).click();

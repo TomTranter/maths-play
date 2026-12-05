@@ -13,6 +13,7 @@ const bubbles = {
     { label: "Make 10", target: 10, step: 1 },
     { label: "Make 20", target: 20, step: 1 },
     { label: "Make 100", target: 100, step: 10 },
+    { label: "Make 100 in 5s", target: 100, step: 5 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[[30, 50, 22, "#3aa6e8", 3], [70, 34, 20, "#ff4d6d", 7], [98, 64, 14, "#2ec27e", 5]].map(([x, y, r, c, n]) =>

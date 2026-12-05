@@ -489,6 +489,10 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 .cups { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
 .cups svg { width: 22px; height: 22px; }
 .c-name { font-weight: 800; font-size: 1.05rem; }
+/* "How many cups?": the cups are what gets counted, so the picture shrinks and the cups grow. */
+.containers.cupcount .container-btn > svg { width: auto; max-width: 60%; height: min(22cqh, 90px); }
+.containers.cupcount .cups { max-width: 170px; gap: 4px; }
+.containers.cupcount .cups svg { width: 28px; height: 28px; }
 .fill-wrap { display: grid; justify-items: center; gap: 12px; }
 .glass-big { width: min(46vw, 34vh, 220px); }
 .glass-big svg { width: 100%; height: auto; display: block; }
@@ -626,6 +630,7 @@ span.sq { display: block; }
   .panel h2 { font-size: 1.3rem; }
   .level-btn { min-height: 52px; padding: 4px 12px; font-size: 1.2rem; }
   .panel .cancel { height: 48px; }
+  .panel > .adapt-toggle { min-height: 44px; padding: 2px 14px; }
 }
 .level-btn {
   display: flex; align-items: center; gap: 14px; border: 3px solid var(--sky-low); border-radius: 18px;
@@ -638,6 +643,10 @@ span.sq { display: block; }
 }
 .chip-lvl { font-size: 0.75rem; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; }
 .panel .show-all { align-self: center; height: 48px; font-size: 1.05rem; box-shadow: 0 4px 0 var(--lift); border: 2px solid var(--sky-low); }
+.panel .adapt-toggle {
+  align-self: center; min-height: 48px; font-size: 1.05rem; padding: 4px 16px; box-shadow: 0 4px 0 var(--lift); border: 2px solid var(--sky-low);
+}
+.panel .adapt-toggle[aria-pressed="true"] { border-color: var(--good); background: #e6f6ea; }
 .panel .cancel { align-self: center; height: 56px; box-shadow: 0 4px 0 var(--lift); border: 2px solid var(--sky-low); }
 .entered { display: flex; justify-content: center; gap: 12px; }
 .entered i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--muted); }

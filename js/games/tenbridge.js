@@ -3,14 +3,17 @@
 // concrete objects and recognising bonds to 10.
 "use strict";
 
-// Every (a, b) pair a level can ask: a is 7, 8 or 9; the total crosses 10 and fits two frames (max 18).
+// Every (a, b) pair a level can ask: a ends in 7, 8 or 9 (L.tens adds that many tens, e.g. 27); its ones and b
+// cross the next ten and fit two frames (at most 18).
 function tenbridgePairs(L) {
   const out = [];
-  for (const a of [7, 8, 9]) {
-    for (let b = L.bmin; b <= L.bmax; b++) if (a + b > 10 && a + b <= 18) out.push([a, b]);
+  const [t0, t1] = L.tens || [0, 0];
+  for (let T = t0; T <= t1; T++) for (const u of [7, 8, 9]) {
+    for (let b = L.bmin; b <= L.bmax; b++) if (u + b > 10 && u + b <= 18) out.push([T * 10 + u, b]);
   }
   return out;
 }
+const tenbridgeTen = (n) => (n === 10 ? "ten" : String(n)); // "8 and 2 make ten", "27 and 3 make 30"
 
 const tenbridge = {
   id: "tenbridge", name: "Make Ten Bridge", strand: "Adding across 10",
@@ -18,6 +21,7 @@ const tenbridge = {
     { label: "Fill the frame", kind: "tap", bmin: 2, bmax: 5 },
     { label: "Bigger numbers", kind: "tap", bmin: 6, bmax: 9 },
     { label: "Just the sum", kind: "sum", bmin: 2, bmax: 9 },
+    { label: "Past the next ten", kind: "sum", bmin: 2, bmax: 9, tens: [2, 5] }, // NC Y2: 27 + 5 = 27 + 3 + 2 = 32
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[0, 1].map((f) => `<rect x="${6 + f * 58}" y="24" width="50" height="22" rx="3" fill="#1d3557"/>` +
@@ -63,23 +67,38 @@ const tenbridge = {
     }
     .tenbridge-pc:active { transform: scale(0.9); }
     span.tenbridge-pc { display: block; }
+    .tenbridge-tens { display: flex; gap: 6px; justify-content: center; }
+    .tenbridge-ten {
+      height: calc(var(--tenbridge-cell) * 0.8); min-width: calc(var(--tenbridge-cell) * 1.2); padding: 0 6px; border-radius: 999px;
+      display: grid; place-items: center; background: var(--counter); color: #fff; box-shadow: 0 4px 0 var(--lift);
+      font-weight: 800; font-size: max(14px, calc(var(--tenbridge-cell) * 0.5)); line-height: 1;
+    }
+    /* the top level has a row of tens above the frames: leave room for it (see css/layout.css) */
+    @supports (container-type: size) {
+      .app .tenbridge.tenbridge-big { --tenbridge-cell: clamp(28px, min((100cqw - 26px) / 5, (100cqh - 186px) / 4.8), 76px); }
+    }
+    @container stage (min-aspect-ratio: 3/2) {
+      .app .tenbridge.tenbridge-big { --tenbridge-cell: clamp(28px, min((100cqw - 68px) / 10, (100cqh - 102px) / 2.8), 76px); }
+    }
     .tenbridge-pile.tenbridge-still .tenbridge-pc { cursor: default; }
   `,
 
   next() {
     const L = level(tenbridge);
     const [a, b] = pick(tenbridgePairs(L));
-    const sum = a + b, k = 10 - a, r = sum - 10;
-    const t = newTask({ kind: L.kind, a, b, sum, k, r, answer: sum, placed: 0, phase: L.kind === "tap" ? "tap" : "sum" });
+    const u = a % 10, tens = a - u, sum = a + b, k = 10 - u, ten = a + k, r = sum - ten;
+    const t = newTask({ kind: L.kind, a, b, sum, k, r, ten, answer: sum, placed: 0, phase: L.kind === "tap" ? "tap" : "sum" });
 
+    // the frames hold the ones of a (red) and b (yellow, in the pile); any tens of a sit above them as red "10"s
     const cells = (f) => Array.from({ length: 10 }, (_, i) => {
       const n = f * 10 + i;
-      return `<div class="tenbridge-cell" data-i="${n}">${n < a ? '<span class="tenbridge-dot"></span>' : ""}</div>`;
+      return `<div class="tenbridge-cell" data-i="${n}">${n < u ? '<span class="tenbridge-dot"></span>' : ""}</div>`;
     }).join("");
     const pc = L.kind === "tap"
       ? Array.from({ length: b }, () => '<button class="tenbridge-pc" aria-label="Yellow counter"></button>').join("")
       : Array.from({ length: b }, () => '<span class="tenbridge-pc"></span>').join("");
-    const wrap = h(`<div class="tenbridge">
+    const wrap = h(`<div class="tenbridge${tens ? " tenbridge-big" : ""}">
+      ${tens ? `<div class="tenbridge-tens">${'<span class="tenbridge-ten">10</span>'.repeat(tens / 10)}</div>` : ""}
       <div class="tenbridge-frames">
         <div class="tenbridge-frame">${cells(0)}</div>
         <div class="tenbridge-frame">${cells(1)}</div>
@@ -122,13 +141,14 @@ const tenbridge = {
 
   ask() {
     const t = task;
-    const wrongs = distractors(t.sum, 11, 18, [-1, 1, -2, 2]);
+    const wrongs = t.ten > 10 ? distractors(t.sum, 10, 99, [-1, 1, -2, 2], [t.sum - 10]) // sum - 10: forgot to cross the ten
+      : distractors(t.sum, 11, 18, [-1, 1, -2, 2]);
     if (t.kind === "tap") {
       setInstruction(`<b>10</b> and <b>${t.r}</b> more: how many?`, `${t.k} more makes ten. Ten and ${t.r} more. How many altogether?`);
       choices(t.sum, wrongs, "Count on from ten.", `Yes! ${t.a} + ${t.b} = ${t.sum}`, `Yes! Ten and ${t.r} make ${t.sum}.`);
     } else {
       setInstruction(`${t.a} + ${t.b} = <b>?</b>`, `What is ${t.a} add ${t.b}?`);
-      choices(t.sum, wrongs, `${t.a} and ${t.k} make ten. Then count on.`, `Yes! ${t.a} + ${t.b} = ${t.sum}`, `Yes! ${t.a} add ${t.b} is ${t.sum}.`);
+      choices(t.sum, wrongs, `${t.a} and ${t.k} make ${tenbridgeTen(t.ten)}. Then count on.`, `Yes! ${t.a} + ${t.b} = ${t.sum}`, `Yes! ${t.a} add ${t.b} is ${t.sum}.`);
     }
   },
 
@@ -136,7 +156,7 @@ const tenbridge = {
     const lines = new Set(["Now put in the rest.", "Tap the yellow counters.", "How many to fill the frame?", "How many altogether?", "Count on from ten.", "Then count on."]);
     for (const L of tenbridge.levels) {
       for (const [a, b] of tenbridgePairs(L)) {
-        const k = 10 - a, r = a + b - 10, sum = a + b;
+        const k = 10 - (a % 10), ten = a + k, r = a + b - ten, sum = a + b;
         lines.add(`${k} more makes ten.`);
         if (L.kind === "tap") {
           lines.add(`${a} add ${b}.`);
@@ -144,7 +164,7 @@ const tenbridge = {
           lines.add(`Ten and ${r} make ${sum}.`);
         } else {
           lines.add(`What is ${a} add ${b}?`);
-          lines.add(`${a} and ${k} make ten.`);
+          lines.add(`${a} and ${k} make ${tenbridgeTen(ten)}.`);
           lines.add(`${a} add ${b} is ${sum}.`);
         }
       }

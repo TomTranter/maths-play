@@ -3,6 +3,9 @@
 
 const WORDS_NAMES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
   "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+const WORDS_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+// 0 to 99 in words: "forty-seven"
+const wordsName = (n) => (n <= 20 ? WORDS_NAMES[n] : WORDS_TENS[Math.floor(n / 10)] + (n % 10 ? "-" + WORDS_NAMES[n % 10] : ""));
 
 // A dot picture laid out like a ten frame (two rows of five), for 1 to 10.
 function wordsDots(n) {
@@ -20,6 +23,7 @@ const words = {
     { label: "One to ten", kind: "pick", lo: 1, hi: 10 },
     { label: "Eleven to twenty", kind: "pick", lo: 11, hi: 20 },
     { label: "Find the word", kind: "word", lo: 1, hi: 20 },
+    { label: "Words to 100", kind: "pick", lo: 21, hi: 99 }, // NC Y2: read numbers to 100 in words
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="6" y="14" width="66" height="34" rx="10" fill="#fff" stroke="#1d3557" stroke-width="3"/>
@@ -46,12 +50,13 @@ const words = {
     const L = level(words);
     const n = rand(L.lo, L.hi);
     // Same-feel distractors: neighbours, and the teen/unit mix-up (4 and 14) inside the range shown.
-    const deltas = L.kind === "word" ? [-10, 10, -1, 1, -2, 2] : [-1, 1, -2, 2, -3, 3];
-    const first = L.kind === "word" ? shuffle([n - 10, n + 10]) : [];
+    // Two-digit words: the swapped digits (47 and 74), then the next ten or the next number.
+    const deltas = L.kind === "word" || L.hi > 20 ? [-10, 10, -1, 1, -2, 2] : [-1, 1, -2, 2, -3, 3];
+    const first = L.kind === "word" ? shuffle([n - 10, n + 10]) : L.hi > 20 ? [(n % 10) * 10 + Math.floor(n / 10)] : [];
     const wrongs = distractors(n, L.lo, L.hi, deltas, first);
     const dots = L.kind === "pick" && L.hi <= 10 && Math.random() < 0.5;
     const t = newTask({ answer: n, dots });
-    const w = WORDS_NAMES[n];
+    const w = wordsName(n);
 
     if (L.kind === "pick") {
       $("stage").replaceChildren(h(`<div class="words-card">${w}</div>`));
@@ -70,7 +75,7 @@ const words = {
       else b.textContent = String(v);
       b.onclick = () => {
         if (busy) return;
-        if (v !== n) { b.disabled = true; shakeEl(b); miss(`That's ${WORDS_NAMES[v]}. Look again.`); return; }
+        if (v !== n) { b.disabled = true; shakeEl(b); miss(`That's ${wordsName(v)}. Look again.`); return; }
         if (dots) win(b, `Yes! ${w}`, `Yes! That's ${plural(n, "dot", "dots").replace(/^\d+/, w)}.`);
         else win(b, `Yes! ${n} is ${w}`, `Yes! ${n} is ${w}.`);
       };
@@ -84,6 +89,10 @@ const words = {
       const w = WORDS_NAMES[n];
       lines.push(`Which number is ${w}?`, `Which word says ${w}?`, `That's ${w}.`, `Yes! ${n} is ${w}.`);
       if (n <= 10) lines.push(`Which picture shows ${w}?`, `Yes! That's ${w} ${n === 1 ? "dot" : "dots"}.`);
+    }
+    for (let n = 21; n <= 99; n++) {
+      const w = wordsName(n);
+      lines.push(`Which number is ${w}?`, `That's ${w}.`, `Yes! ${n} is ${w}.`);
     }
     return lines;
   },
