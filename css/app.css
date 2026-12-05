@@ -161,6 +161,10 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   .home { gap: 10px; }
   .home h1 { font-size: 2.8rem; }
 }
+.home-year {
+  margin: 6px 0 -4px; color: var(--paper); font-size: clamp(1.6rem, 6vw, 2.2rem); line-height: 1;
+  text-shadow: 0 3px 0 var(--ink);
+}
 .tile {
   border: 0; background: var(--paper); border-radius: 26px; padding: 10px 10px 12px;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -489,6 +493,10 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 .cups { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
 .cups svg { width: 22px; height: 22px; }
 .c-name { font-weight: 800; font-size: 1.05rem; }
+/* "How many cups?": the cups are what gets counted, so the picture shrinks and the cups grow. */
+.containers.cupcount .container-btn > svg { width: auto; max-width: 60%; height: min(22cqh, 90px); }
+.containers.cupcount .cups { max-width: 170px; gap: 4px; }
+.containers.cupcount .cups svg { width: 28px; height: 28px; }
 .fill-wrap { display: grid; justify-items: center; gap: 12px; }
 .glass-big { width: min(46vw, 34vh, 220px); }
 .glass-big svg { width: 100%; height: auto; display: block; }

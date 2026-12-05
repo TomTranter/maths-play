@@ -17,7 +17,7 @@ function balloonSVG(n, c, id) {
 
 const balloons = {
   id: "balloons", name: "Balloon Pop", strand: "Ordering numbers",
-  levels: [10, 20, 50, 100].map((m) => ({ label: "Up to " + m, max: m })),
+  levels: [...[10, 20, 50, 100].map((m) => ({ label: "Up to " + m, max: m })), { label: "Tricky to 100", max: 99, tricky: true }],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[[28, 38, "#ff4d6d", 2], [60, 30, "#3aa6e8", 5], [92, 40, "#2ec27e", 8]].map(([x, y, c, n]) =>
       `<path d="M${x} ${y + 22} q-4 10 2 20" stroke="#56627a" fill="none" stroke-width="1.5"/><ellipse cx="${x}" cy="${y}" rx="16" ry="20" fill="${c}"/><text x="${x}" y="${y + 8}" text-anchor="middle" font-size="22" class="num" stroke="${c}" style="stroke-width:3">${n}</text>`).join("")}
@@ -31,8 +31,14 @@ const balloons = {
     c.append(b);
   },
   next(first) {
-    const max = level(balloons).max;
+    const L = level(balloons), max = L.max;
     const set = new Set();
+    if (L.tricky) {
+      // Look-alike numbers: 47, its swap 74, and one more sharing a tens digit (such as 42 or 71).
+      const a = rand(1, 9), b = pick([...Array(9)].map((_, i) => i + 1).filter((x) => x !== a));
+      const x = pick([...Array(10)].map((_, i) => i).filter((v) => v !== a && v !== b));
+      [10 * a + b, 10 * b + a, 10 * pick([a, b]) + x].forEach((n) => set.add(n));
+    }
     while (set.size < 3) set.add(rand(1, max));
     const nums = shuffle([...set]);
     const order = [...nums].sort((a, b) => (S.mode === "up" ? a - b : b - a));
@@ -120,6 +126,8 @@ const balloons = {
       });
     }
   },
+  // Numbers are spoken from the shared clips and the level label is collected automatically: nothing new to say.
+  voiceLines() { return []; },
 };
 // Plays the right answer through the real controls (used by ?selftest).
 balloons.test = {

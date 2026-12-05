@@ -24,7 +24,9 @@ function clockFace() {
 const HAND_ICON = (len, color, w) => `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#1d3557" stroke-width="2"/><line x1="20" y1="22" x2="20" y2="${22 - len}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/><path d="M31 9 a15 15 0 0 1 4 9" fill="none" stroke="#1d3557" stroke-width="2.4" stroke-linecap="round"/><path d="M35.5 18.5 l-3.4 -1.4 3.2 -2.4z" fill="#1d3557"/></svg>`;
 
 const timeLabel = (hr, m) =>
-  m === 0 ? `${hr} o'clock` : m === 30 ? `half past ${hr}` : m === 15 ? `quarter past ${hr}` : `quarter to ${(hr % 12) + 1}`;
+  m === 0 ? `${hr} o'clock` : m === 30 ? `half past ${hr}` : m === 15 ? `quarter past ${hr}` : m === 45 ? `quarter to ${(hr % 12) + 1}`
+    : m < 30 ? `${m} past ${hr}` : `${60 - m} to ${(hr % 12) + 1}`;
+const CLOCK_FIVES = Array.from({ length: 12 }, (_, i) => i * 5);
 
 const clock = {
   id: "clock", name: "Clock", strand: "Telling the time",
@@ -32,6 +34,7 @@ const clock = {
     { label: "O'clock", mins: [0] },
     { label: "Half past", mins: [0, 30] },
     { label: "Quarter past & to", mins: [0, 15, 30, 45] },
+    { label: "Every 5 minutes", mins: CLOCK_FIVES },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <circle cx="60" cy="45" r="40" fill="#fff" stroke="#1d3557" stroke-width="4"/>
@@ -60,14 +63,16 @@ const clock = {
       t.h = hr; t.m = m;
       clock.render(true);
       setInstruction("What time is it?", "What time is it?");
-      const wrongs = shuffle([
+      // With 5 minutes, the mirror time (10 past / 10 to) is the tempting wrong answer.
+      const mirror = L.mins.length > 4 && m % 30 ? [timeLabel(hr, 60 - m)] : [];
+      const wrongs = [...mirror, ...shuffle([
         ...L.mins.filter((x) => x !== m).map((x) => timeLabel(hr, x)),
         timeLabel((hr % 12) + 1, m),
         timeLabel(((hr + 10) % 12) + 1, m),
         timeLabel(((hr + 5) % 12) + 1, m),
-      ]).filter((x, i, a) => x !== label && a.indexOf(x) === i).slice(0, 2);
+      ])].filter((x, i, a) => x !== label && a.indexOf(x) === i).slice(0, 2);
       choices(label, wrongs,
-        m === 0 ? "Look at the short hand." : "Look at the long hand first.",
+        m === 0 ? "Look at the short hand." : L.mins.length > 4 && m % 15 ? "Look at the long hand. Count in 5s from the 12." : "Look at the long hand first.",
         label, `Yes! It's ${label}`, { wide: true });
     } else {
       clock.render(true);
@@ -110,6 +115,12 @@ const clock = {
     }
   },
 };
+// Lines only the last level says (the others are in tools/make_voice.py).
+clock.voiceLines = () => {
+  const lines = ["Look at the long hand.", "Count in 5s from the 12."];
+  for (let hr = 1; hr <= 12; hr++) for (const m of CLOCK_FIVES) lines.push(`It's ${timeLabel(hr, m)}.`, `Make the clock say ${timeLabel(hr, m)}.`);
+  return lines;
+};
 // Plays the right answer through the real controls (used by ?selftest).
 clock.test = {
   answer() {
@@ -117,7 +128,7 @@ clock.test = {
     if (t.kind === "read") return tapChoice(timeLabel(t.th, t.tm));
     const hour = document.querySelector('[data-hand="hour"]'), minute = document.querySelector('[data-hand="minute"]');
     for (let i = 0; i < 12 && t.h !== t.th; i++) tap(hour);
-    for (let i = 0; i < 4 && t.m !== t.tm; i++) { if (!minute) throw new Error("the minutes need changing but there is no long-hand button"); tap(minute); }
+    for (let i = 0; i < 12 && t.m !== t.tm; i++) { if (!minute) throw new Error("the minutes need changing but there is no long-hand button"); tap(minute); }
     if (t.h !== t.th || t.m !== t.tm) throw new Error("couldn't set the clock to the asked time");
     tapCheck();
   },

@@ -71,7 +71,9 @@ async function runSelfTest() {
       }
     }
     const said = [...heard].filter((l) => !before.has(l));
-    const undeclared = g.voiceLines ? [...new Set(said.flatMap(sentences).filter((s) => !declared.has(clipKey(s))))] : [];
+    // Older games list only some lines in voiceLines() (the rest are in tools/make_voice.py), so a recorded line counts too.
+    const known = (s) => declared.has(clipKey(s)) || !!clipMap?.[clipKey(s)];
+    const undeclared = g.voiceLines ? [...new Set(said.flatMap(sentences).filter((s) => !known(s)))] : [];
     fails.push(...markupErrors); markupErrors.clear();
     results.push({ id: g.id, status: fails.length ? "FAIL" : "ok", fails: [...new Set(fails)], undeclared });
   }

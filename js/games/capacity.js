@@ -43,6 +43,7 @@ const capacity = {
     { label: "Full, half full, empty", kind: "spot" },
     { label: "Fill it up", kind: "fill" },
     { label: "Which holds more?", kind: "compare" },
+    { label: "How many cups?", kind: "cups" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[[10, 1], [44, 0.5], [78, 0]].map(([x, l]) => `<g transform="translate(${x} 8) scale(.27 .48)">${glassSVG(l).replace(/<\/?svg[^>]*>/g, "")}</g>`).join("")}
@@ -81,6 +82,25 @@ const capacity = {
       capacity.renderGlass();
       setInstruction(`Make the glass <b>${want}</b>`, `Make the glass ${want}. Tap pour or tip out.`);
       checkRow((btn) => capacity.checkFill(btn));
+    } else if (L.kind === "cups") {
+      // Two containers with their cups shown: how many more does one hold, or how many altogether?
+      const [a, b] = shuffle(Object.keys(CONTAINERS)).slice(0, 2);
+      let ca, cb;
+      do { ca = rand(2, 10); cb = rand(2, 10); } while (ca === cb);
+      const row = h('<div class="containers cupcount"></div>');
+      [[a, ca], [b, cb]].forEach(([k, n]) => row.append(h(`<div class="container-btn" aria-label="${k}">${containerSVG(k)}<span class="cups">${CUP.repeat(n)}</span><span class="c-name">${k}: ${n} cups</span></div>`)));
+      $("stage").replaceChildren(row);
+      if (Math.random() < 0.6) {
+        const [big, small] = ca > cb ? [a, b] : [b, a], d = Math.abs(ca - cb);
+        t.answer = d;
+        setInstruction(`How many more cups does the <b>${big}</b> hold?`, `How many more cups does the ${big} hold than the ${small}?`);
+        choices(d, distractors(d, 1, 9, [-1, 1, -2, 2]), "Count on from the smaller number of cups.", `Yes! ${d} more`, `Yes! The ${big} holds ${plural(d, "more cup", "more cups")}.`);
+      } else {
+        const total = ca + cb;
+        t.answer = total;
+        setInstruction("How many cups <b>altogether</b>?", "How many cups do they hold altogether?");
+        choices(total, distractors(total, 4, 20, [-1, 1, -2, 2]), "Add the two numbers of cups together.", `Yes! ${total} cups`, `Yes! They hold ${total} cups altogether.`);
+      }
     } else {
       const [a, b] = shuffle(Object.keys(CONTAINERS)).slice(0, 2);
       let ca, cb;
@@ -119,11 +139,22 @@ const capacity = {
     else { shakeEl(t.glass); miss(t.eighths > Math.max(...ok) ? "Too much! Tip some out." : "Pour some more."); }
   },
 };
+// Lines only the last level says (the others are in tools/make_voice.py).
+capacity.voiceLines = () => {
+  const lines = ["How many cups do they hold altogether?", "Count on from the smaller number of cups.", "Add the two numbers of cups together."];
+  for (const big of Object.keys(CONTAINERS)) {
+    for (const small of Object.keys(CONTAINERS)) if (small !== big) lines.push(`How many more cups does the ${big} hold than the ${small}?`);
+    for (let d = 1; d <= 8; d++) lines.push(`The ${big} holds ${plural(d, "more cup", "more cups")}.`);
+  }
+  for (let n = 5; n <= 19; n++) lines.push(`They hold ${n} cups altogether.`);
+  return lines;
+};
 // Plays the right answer through the real controls (used by ?selftest).
 capacity.test = {
   answer() {
     const t = task;
     if (t.kind === "spot") return tap(document.querySelector(`.glass-btn[aria-label="${t.want}"]`));
+    if (t.kind === "cups") return tapChoice(t.answer);
     if (t.kind === "fill") {
       const target = STATE_EIGHTHS[t.want][0], [tip, pour] = document.querySelectorAll(".pour");
       for (let i = 0; i < 9 && t.eighths !== target; i++) tap(t.eighths < target ? pour : tip);

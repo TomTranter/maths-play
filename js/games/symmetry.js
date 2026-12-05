@@ -10,6 +10,7 @@ const symmetry = {
     { label: "Mirror the wing", size: 6, colours: 1, kind: "make" },
     { label: "Bigger, more colours", size: 8, colours: 2, kind: "make" },
     { label: "Spot the symmetry", size: 6, colours: 2, kind: "spot" },
+    { label: "Three colours", size: 8, colours: 3, kind: "make" }, // more squares, three colours to mirror
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[[-1, 0], [-2, 1], [-1, 1], [-3, 2], [-2, 2], [-1, 3], [-2, 3]].flatMap(([dx, r]) => [[60 + dx * 12, r], [60 - dx * 12 - 12, r]]).map(([x, r], i) => `<rect x="${x}" y="${12 + r * 15}" width="12" height="13" rx="3" fill="${i % 4 < 2 ? "#ff4d6d" : "#3aa6e8"}"/>`).join("")}
@@ -38,7 +39,7 @@ const symmetry = {
     const half = L.size / 2;
     const t = newTask({ L });
     if (L.kind === "make") {
-      t.left = symmetry.pattern(L.size, L.colours, L.size === 6 ? rand(4, 6) : rand(7, 10));
+      t.left = symmetry.pattern(L.size, L.colours, L.size === 6 ? rand(4, 6) : L.colours > 2 ? rand(11, 14) : rand(7, 10));
       t.right = Array.from({ length: L.size }, () => Array(half).fill(0));
       // the mirror image: right[r][c] should equal left[r][half - 1 - c]
       t.want = t.left.map((row) => [...row].reverse());
@@ -102,4 +103,9 @@ symmetry.test = {
     tapCheck();
   },
 };
+// Every sentence the game says (also in tools/make_voice.py).
+symmetry.voiceLines = () => ["Make the other wing match, like a mirror.", "Tap a square to change its colour.", "Tap the squares to colour them.",
+  "Both wings match.", "Some squares shouldn't be coloured.", "Look at the mirror line.", "Check each row.",
+  "Which pattern is symmetrical?", "Both sides must match.", "That pattern is symmetrical.",
+  "Look at both sides of the mirror line.", "Do they match?"];
 GAMES.symmetry = symmetry;

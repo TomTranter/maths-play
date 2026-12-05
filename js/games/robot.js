@@ -35,6 +35,7 @@ const robot = {
     { label: "Straight ahead", kind: "straight" },
     { label: "Left and right turns", kind: "turn" },
     { label: "Round the rocks", kind: "rocks" },
+    { label: "Lots of rocks", kind: "maze" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${Array.from({ length: 12 }, (_, i) => `<rect x="${10 + (i % 4) * 25}" y="${8 + Math.floor(i / 4) * 25}" width="24" height="24" rx="3" fill="${(i + Math.floor(i / 4)) % 2 ? "#e6f6ea" : "#ffffff"}" stroke="#bcd8c4"/>`).join("")}
@@ -44,8 +45,8 @@ const robot = {
   </svg>`,
   next() {
     const L = level(robot);
-    let start, dir, goal, rocks = [];
-    for (let tries = 0; tries < 200; tries++) {
+    let start, dir, goal, rocks = [], ok = false;
+    for (let tries = 0; tries < 400; tries++) {
       start = [rand(0, ROBOT_N - 1), rand(0, ROBOT_N - 1)];
       dir = rand(0, 3);
       rocks = [];
@@ -60,6 +61,15 @@ const robot = {
         const d2 = (dir + turn) % 4, room = robot.room(mid, d2, []);
         if (!room) continue;
         goal = addv(mid, DIRS[d2], rand(1, room));
+      } else if (L.kind === "maze") {
+        // Last level: 7 rocks, and the shortest route needs at least 2 turns and 9 to 14 steps.
+        goal = [rand(0, ROBOT_N - 1), rand(0, ROBOT_N - 1)];
+        if (Math.abs(goal[0] - start[0]) + Math.abs(goal[1] - start[1]) < 4) continue;
+        const free = [];
+        for (let x = 0; x < ROBOT_N; x++) for (let y = 0; y < ROBOT_N; y++) if (!same([x, y], start) && !same([x, y], goal)) free.push([x, y]);
+        rocks = shuffle(free).slice(0, 7);
+        const path = robot.solve(start, dir, goal, rocks, true);
+        if (!path || path.length < 9 || path.length > 14 || path.filter((c) => c !== "F").length < 2) continue;
       } else {
         goal = [rand(0, ROBOT_N - 1), rand(0, ROBOT_N - 1)];
         if (Math.abs(goal[0] - start[0]) + Math.abs(goal[1] - start[1]) < 3) continue;
@@ -70,7 +80,10 @@ const robot = {
         // make sure the rocks actually matter: the straight line ahead must not lead to the star
         if (robot.room(start, dir, rocks) >= 1 && same(addv(start, DIRS[dir], Math.abs(goal[0] - start[0]) + Math.abs(goal[1] - start[1])), goal)) continue;
       }
-      if (!same(start, goal)) break;
+      if (!same(start, goal)) { ok = true; break; }
+    }
+    if (!ok && L.kind === "maze") { // never happens in practice; an open grid is always winnable in 14 steps
+      start = [0, 0]; dir = 1; goal = [4, 4]; rocks = [];
     }
     const t = newTask({ L, start, dir, goal, rocks, pos: start, d: dir, angle: dir * 90, prog: [] });
 
@@ -92,7 +105,7 @@ const robot = {
     robot.place(true);
     robot.renderStrip();
 
-    const quarter = L.kind === "rocks";
+    const quarter = L.kind === "rocks" || L.kind === "maze";
     const g = $("ground"); g.innerHTML = "";
     const btn = (cmd, label) => {
       const b = h(`<button class="cmd-btn" data-cmd="${cmd}">${ARROW[cmd]}<span>${label}</span></button>`);
@@ -110,6 +123,26 @@ const robot = {
     if (L.kind === "straight") setInstruction("Help the robot get to the <b>star</b>", "Help the robot get to the star. Tap forward, then press Go.");
     else if (L.kind === "turn") setInstruction("Get to the <b>star</b>: go forward and turn", "Help the robot get to the star. Use forward and turns, then press Go.");
     else setInstruction("Go round the <b>rocks</b> to the star", "Get to the star. Go round the rocks with quarter turns.");
+  },
+  // The shortest program (F, L, R) from start to goal, or null if there is none.
+  solve(start, dir, goal, rocks, turns) {
+    const key = (p, d) => `${p},${d}`, seen = new Set([key(start, dir)]), queue = [[start, dir, []]];
+    while (queue.length) {
+      const [p, d, steps] = queue.shift();
+      if (same(p, goal)) return steps;
+      const moves = [["F", addv(p, DIRS[d]), d]];
+      if (turns) moves.push(["L", p, (d + 3) % 4], ["R", p, (d + 1) % 4]);
+      for (const [c, np, nd] of moves) {
+        if (!inGrid(np) || rocks.some((r) => same(r, np)) || seen.has(key(np, nd))) continue;
+        seen.add(key(np, nd)); queue.push([np, nd, [...steps, c]]);
+      }
+    }
+    return null;
+  },
+  // Only the sentences the last level says (all already in tools/make_voice.py; its label is collected separately).
+  voiceLines() {
+    return ["Get to the star. Go round the rocks with quarter turns.", "Oops! The robot hit a rock. Try again.",
+      "Oops! The robot hit a wall. Try again.", "Not there yet. Try again.", "Add some steps first.", "Yes! The robot found the star."];
   },
   room(p, d, rocks) { // free cells straight ahead
     let n = 0, q = addv(p, DIRS[d]);
@@ -189,19 +222,8 @@ const robot = {
 // Plays the right answer through the real controls (used by ?selftest).
 robot.test = {
   answer() {
-    const t = task, turns = t.L.kind !== "straight";
-    const key = (p, d) => `${p},${d}`, seen = new Set([key(t.start, t.dir)]), queue = [[t.start, t.dir, []]];
-    let path = null;
-    while (queue.length) {
-      const [p, d, steps] = queue.shift();
-      if (same(p, t.goal)) { path = steps; break; }
-      const moves = [["F", addv(p, DIRS[d]), d]];
-      if (turns) moves.push(["L", p, (d + 3) % 4], ["R", p, (d + 1) % 4]);
-      for (const [c, np, nd] of moves) {
-        if (!inGrid(np) || t.rocks.some((r) => same(r, np)) || seen.has(key(np, nd))) continue;
-        seen.add(key(np, nd)); queue.push([np, nd, [...steps, c]]);
-      }
-    }
+    const t = task;
+    const path = robot.solve(t.start, t.dir, t.goal, t.rocks, t.L.kind !== "straight");
     if (!path) throw new Error("the star can't be reached");
     if (path.length > 14) throw new Error(`the shortest route needs ${path.length} steps but only 14 fit`);
     for (const c of path) tap(document.querySelector(`[data-cmd="${c}"]`));

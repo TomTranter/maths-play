@@ -7,6 +7,7 @@ const beads = {
     { label: "Up to 10", rows: 2, lo: 1, max: 10 },
     { label: "Up to 20", rows: 2, lo: 11, max: 20 },
     { label: "Up to 100", rows: 10, lo: 11, max: 100 },
+    { label: "Add and take away", rows: 10, lo: 11, max: 100, sum: true },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="6" y="14" width="108" height="62" rx="4" fill="#fdf6e9"/><rect x="6" y="14" width="8" height="62" fill="#b07a43"/><rect x="106" y="14" width="8" height="62" fill="#b07a43"/>
@@ -14,11 +15,16 @@ const beads = {
   </svg>`,
   next() {
     const L = level(beads);
-    const kind = Math.random() < 0.55 ? "make" : "read";
-    const n = rand(L.lo, L.max);
+    const kind = L.sum ? "sum" : Math.random() < 0.55 ? "make" : "read";
+    // Sum: the rack starts with a beads; add or take away m (some tens, or some ones), then slide to the answer.
+    const m = pick([10, 20, 30, rand(2, 9)]), add = Math.random() < 0.5;
+    const a = kind !== "sum" ? 0 : add ? rand(11, 100 - m) : rand(Math.max(11, m + 1), 99);
+    const n = kind === "sum" ? (add ? a + m : a - m) : rand(L.lo, L.max);
     const counts = Array(L.rows).fill(0);
-    if (kind === "read") { let left = n; for (let r = 0; r < L.rows; r++) { counts[r] = Math.min(10, left); left -= counts[r]; } }
-    const t = newTask({ kind, n, counts, L });
+    const fill = (v) => { let left = v; for (let r = 0; r < L.rows; r++) { counts[r] = Math.min(10, left); left -= counts[r]; } };
+    if (kind === "read") fill(n);
+    if (kind === "sum") fill(a);
+    const t = newTask({ kind, n, counts, L, a, m, add });
 
     const rack = h(`<div class="rack ${L.rows === 2 ? "size20" : "size100"}"></div>`);
     for (let r = 0; r < L.rows; r++) {
@@ -35,7 +41,10 @@ const beads = {
     $("stage").replaceChildren(rack);
     beads.render();
 
-    if (kind === "make") {
+    if (kind === "sum") {
+      setInstruction(`Make <b>${a} ${add ? "+" : "−"} ${m}</b>`, beads.sumLine(a, m, add));
+      checkRow((btn) => beads.check(btn), () => { fill(a); beads.render(); });
+    } else if (kind === "make") {
       setInstruction(`Slide <b>${n}</b> ${n === 1 ? "bead" : "beads"} across`, `Slide ${plural(n, "bead", "beads")} across to the left.`);
       checkRow((btn) => beads.check(btn), () => { t.counts.fill(0); beads.render(); });
     } else {
@@ -44,6 +53,14 @@ const beads = {
       choices(n, distractors(n, 1, L.max, deltas), "Each full row is ten.", `Yes! ${n}`, beads.sayWin(n));
     }
   },
+  sumLine: (a, m, add) => `There are ${a} beads. ${add ? `Add ${m} more.` : `Take ${m} away.`}`,
+  // Only the new Add and take away level's lines; the others are in tools/make_voice.py.
+  voiceLines() {
+    const lines = [];
+    for (let a = 11; a <= 99; a++) lines.push(`There are ${a} beads.`);
+    for (const m of [2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30]) lines.push(`Add ${m} more.`, `Take ${m} away.`);
+    return lines;
+  },
   sayWin(n) { return n > 10 && n < 20 ? `Yes! Ten and ${n - 10} make ${n}` : `Yes! ${n}`; },
   render() {
     const t = task;
@@ -51,7 +68,7 @@ const beads = {
   },
   tap(e) {
     const t = task, b = e.target.closest(".bead");
-    if (!b || busy || t.kind !== "make") return;
+    if (!b || busy || t.kind === "read") return;
     const r = +b.dataset.r, k = +b.dataset.k;
     const toLeft = k >= t.counts[r];
     t.counts[r] = toLeft ? k + 1 : k;
@@ -70,6 +87,14 @@ beads.test = {
     if (t.kind === "read") return tapChoice(t.n);
     const wires = t.rack.querySelectorAll(".wire");
     if (t.n > wires.length * 10) throw new Error(`asks for ${t.n} beads but the rack has ${wires.length * 10}`);
+    if (t.kind === "sum") { // the rack starts part full: set each wire to what it should hold
+      [...wires].forEach((w, r) => {
+        const want = Math.max(0, Math.min(10, t.n - 10 * r));
+        if (want > t.counts[r]) tap(w.children[want - 1]);
+        else if (want < t.counts[r]) tap(w.children[want]);
+      });
+      return tapCheck();
+    }
     const full = Math.floor(t.n / 10), rem = t.n % 10;
     for (let r = 0; r < full; r++) tap(wires[r].children[9]);
     if (rem) tap(wires[full].children[rem - 1]);

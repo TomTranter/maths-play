@@ -3,7 +3,7 @@
 // are shared with the game scripts that load after it.
 "use strict";
 
-const APP_VERSION = "3.5"; // shown in the grown-ups panel, to check a tablet has the latest update
+const APP_VERSION = "3.6"; // shown in the grown-ups panel, to check a tablet has the latest update
 const STORE_KEY = "balloon-pop-maths"; // original key, so existing scores carry over
 const ROUNDS_PER_LEVEL = 4;
 const COLORS = [
@@ -437,14 +437,22 @@ function showHome() {
   $("homeBtn").hidden = true;
   $("say").hidden = true;
   $("ground").replaceChildren();
-  const home = h(`<div class="home"><h1>Number Garden</h1><div class="tiles"></div></div>`);
-  for (const g of Object.values(GAMES)) {
-    const t = h(`<button class="tile">${g.art}<span></span><small></small></button>`);
-    t.querySelector("span").textContent = g.name;
-    t.querySelector("small").textContent = g.strand;
-    t.onclick = () => { audio(); click(); location.hash = g.id; };
-    home.querySelector(".tiles").append(t);
-  }
+  const home = h(`<div class="home"><h1>Number Garden</h1></div>`);
+  // Games without a `year` are Years 1 and 2; games with `year: 3` get their own group below them.
+  const groups = [Object.values(GAMES).filter((g) => !g.year), Object.values(GAMES).filter((g) => g.year === 3)];
+  groups.forEach((games, i) => {
+    if (!games.length) return;
+    if (i) home.append(h(`<h2 class="home-year">Year 3</h2>`));
+    const tiles = h(`<div class="tiles"></div>`);
+    for (const g of games) {
+      const t = h(`<button class="tile">${g.art}<span></span><small></small></button>`);
+      t.querySelector("span").textContent = g.name;
+      t.querySelector("small").textContent = g.strand;
+      t.onclick = () => { audio(); click(); location.hash = g.id; };
+      tiles.append(t);
+    }
+    home.append(tiles);
+  });
   $("stage").replaceChildren(home);
 }
 
