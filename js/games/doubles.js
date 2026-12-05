@@ -33,6 +33,7 @@ const doubles = {
     { label: "Copy the spots", kind: "copy" },
     { label: "Doubles and halves", kind: "double" },
     { label: "Odd or even", kind: "oddeven" },
+    { label: "Near doubles", kind: "near" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true"><g transform="translate(60 47) scale(.38)">${ladybirdSVG(3, 3).replace(/<\/?svg[^>]*>/g, "")}</g></svg>`,
   next() {
@@ -59,6 +60,13 @@ const doubles = {
         setInstruction(`What is double <b>${n}</b>?`, `What is double ${n}?`);
         choices(2 * n, distractors(2 * n, 2, 20, [-1, 1, -2, 2]), "Count all the spots.", `Yes! ${2 * n}`, `Yes! Double ${n} is ${2 * n}.`);
       }
+    } else if (L.kind === "near") {
+      // One wing has one more spot than the other: use the double of the smaller wing, then add 1.
+      const n = rand(4, 9), [a, b] = shuffle([n, n + 1]), sum = a + b;
+      Object.assign(t, { n, answer: sum });
+      $("stage").replaceChildren(h(`<div class="ladybird">${ladybirdSVG(a, b)}</div>`));
+      setInstruction(`What is <b>${a} + ${b}</b>?`, `What is ${a} add ${b}? Use a double to help.`);
+      choices(sum, distractors(sum, 2, 20, [-1, 1, -2, 2]), `Double ${n} is ${2 * n}. Then add 1 more.`, `Yes! ${a} + ${b} = ${sum}`, `Yes! ${a} add ${b} is ${sum}.`);
     } else {
       const N = rand(3, 16);
       Object.assign(t, { N, placed: 0, landed: 0 });
@@ -120,6 +128,15 @@ const doubles = {
     }
   },
 };
+// Lines only the last level says (the others are in tools/make_voice.py).
+doubles.voiceLines = () => {
+  const lines = ["Use a double to help.", "Then add 1 more."];
+  for (let n = 4; n <= 9; n++) {
+    lines.push(`Double ${n} is ${2 * n}.`);
+    for (const [a, b] of [[n, n + 1], [n + 1, n]]) lines.push(`What is ${a} add ${b}?`, `${a} add ${b} is ${a + b}.`);
+  }
+  return lines;
+};
 // Plays the right answer through the real controls (used by ?selftest).
 doubles.test = {
   async answer() {
@@ -129,7 +146,7 @@ doubles.test = {
       tapCheck(); await wait(30);
       return tapChoice(2 * t.n);
     }
-    if (t.kind === "double") return tapChoice(t.answer);
+    if (t.kind === "double" || t.kind === "near") return tapChoice(t.answer);
     for (const s of [...document.querySelectorAll(".sock")]) tap(s);
     await wait(600);
     tapChoice(t.N % 2 ? "Odd" : "Even");

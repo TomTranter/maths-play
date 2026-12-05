@@ -28,10 +28,12 @@ const cherry = {
     { label: "Bonds to 10", kind: "bond", max: 10 },
     { label: "Bonds to 20", kind: "bond", max: 20 },
     { label: "Missing numbers", kind: "eq", max: 20 },
+    { label: "Bonds to 100", kind: "bond100", max: 100 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true"><g transform="translate(16 2) scale(.28)">${cherrySVG(10, 7, "?", false).replace(/<\/?svg[^>]*>/g, "")}</g></svg>`,
   next() {
     const L = level(cherry);
+    if (L.kind === "bond100") return cherry.next100();
     const whole = rand(L.max === 10 ? 3 : 11, L.max), a = rand(L.max === 10 ? 0 : 1, whole - (L.max === 10 ? 0 : 1)), b = whole - a;
     const t = newTask({ whole, a, b });
     if (L.kind === "bond") {
@@ -70,6 +72,36 @@ const cherry = {
       choices(ans, distractors(ans, 0, 20, [-1, 1, -2, 2, 10]), "Find the whole and the two parts.", text.replace("?", ans), "Yes! The number sentence is true.");
     }
   },
+  // Two-digit part-whole: tens bonds (30 and 70 make 100) or tens and ones (40 and 7 make 47).
+  next100() {
+    let whole, a, b, hint;
+    if (Math.random() < 0.5) {
+      whole = 10 * rand(3, 10); a = 10 * rand(1, whole / 10 - 1); b = whole - a;
+      hint = "Count in 10s.";
+    } else {
+      a = 10 * rand(1, 9); b = rand(1, 9); whole = a + b;
+      hint = "Look at the tens and the ones.";
+    }
+    const hide = pick(["a", "b", "b", "whole"]);
+    const ans = { a, b, whole }[hide];
+    const t = newTask({ whole, a, b, answer: ans });
+    const v = (k) => (k === hide ? "?" : { a, b, whole }[k]);
+    const wrap = h(`<div class="cherry">${cherrySVG(v("whole"), v("a"), v("b"), false)}</div>`);
+    t.wrap = wrap;
+    $("stage").replaceChildren(wrap);
+    if (hide === "whole") setInstruction("What is the <b>whole</b>?", "What is the whole? Put the parts together.");
+    else setInstruction("What is the missing <b>part</b>?", "What is the missing part?");
+    t.onWin = () => { t.wrap.innerHTML = cherrySVG(whole, a, b, false); };
+    const deltas = ans % 10 === 0 ? [-10, 10, -20, 20] : ans < 10 ? [-1, 1, -2, 2] : [-10, 10, -1, 1];
+    choices(ans, distractors(ans, 1, 100, deltas), hint, `${a} + ${b} = ${whole}`, `Yes! ${a} and ${b} make ${whole}.`);
+  },
+};
+// Lines only the last level says (the others are in tools/make_voice.py).
+cherry.voiceLines = () => {
+  const lines = ["What is the whole? Put the parts together.", "What is the missing part?", "Count in 10s.", "Look at the tens and the ones."];
+  for (let w = 30; w <= 100; w += 10) for (let a = 10; a < w; a += 10) lines.push(`${a} and ${w - a} make ${w}.`);
+  for (let a = 10; a <= 90; a += 10) for (let b = 1; b <= 9; b++) lines.push(`${a} and ${b} make ${a + b}.`);
+  return lines;
 };
 // Plays the right answer through the real controls (used by ?selftest).
 cherry.test = {

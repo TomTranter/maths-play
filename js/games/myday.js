@@ -55,6 +55,7 @@ const MYDAY_EVENTS = [
 ];
 const MYDAY_PERIODS = ["morning", "afternoon", "evening"];
 const MYDAY_STEPS = ["first", "next", "last"];
+const MYDAY_STEPS4 = ["first", "second", "third", "last"]; // the last level orders four pictures
 const mydaySvg = (e) => `<svg viewBox="0 0 100 80" aria-hidden="true">${e.svg}</svg>`;
 const mydayPeriodSvg = (p) => {
   if (p === "morning") return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 32 H38" stroke="#4a9a32" stroke-width="3"/><path d="M8 32 a12 12 0 0 1 24 0 z" fill="#ffd23f" stroke="#e0a800" stroke-width="2"/></svg>';
@@ -69,6 +70,7 @@ const myday = {
     { label: "First, next, last", kind: "order" },
     { label: "Before and after", kind: "near" },
     { label: "Morning or evening", kind: "when" },
+    { label: "Four in order", kind: "order", n: 4 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[[6, 0, "#d4f0ff"], [44, 6, "#ffd8a8"], [82, 0, "#1d3557"]].map(([x, d, c]) => `<rect x="${x}" y="${22 + d}" width="32" height="44" rx="6" fill="${c}" stroke="#1d3557" stroke-width="3"/>`).join("")}
@@ -113,6 +115,11 @@ const myday = {
     .choice.myday-btn span { font-size: clamp(0.85rem, 3.4vw, 1.15rem); line-height: 1.1; min-height: 2.2em; display: grid; place-items: center; }
     .choice.myday-when { display: flex; align-items: center; gap: 8px; min-width: 44px; }
     .choice.myday-when svg { width: clamp(30px, 8vw, 42px); height: auto; flex: none; }
+    .myday-row.myday-four { gap: 6px; }
+    .myday-four .myday-card { width: clamp(72px, calc((100cqw - 24px) / 4), 170px); padding: 6px; }
+    .myday-four .myday-card span { font-size: clamp(0.8rem, 3.2cqw, 1.2rem); }
+    .myday-four .myday-card b { font-size: clamp(0.75rem, 2.8cqw, 1.1rem); padding: 1px 7px; }
+    .myday-slot.myday-four { width: clamp(70px, 21vw, 150px); padding: 4px 5px; }
     @media (max-height: 560px) { .choice.myday-btn { width: clamp(90px, 22vw, 140px); } .myday-slot { min-height: 56px; } }
   `,
 
@@ -125,17 +132,26 @@ const myday = {
     const L = level(myday);
     const n = MYDAY_EVENTS.length;
     if (L.kind === "order") {
-      // Three events at least two steps apart, so the order is never a matter of opinion.
-      const a = rand(0, n - 5), b = rand(a + 2, n - 3), c = rand(b + 2, n - 1);
-      const t = newTask({ kind: "order", seq: [a, b, c], step: 0 });
+      let seq, steps = MYDAY_STEPS;
+      if (L.n === 4) {
+        // Last level: any four events of the day (neighbours too, like "Before and after").
+        seq = shuffle([...Array(n).keys()]).slice(0, 4).sort((x, y) => x - y);
+        steps = MYDAY_STEPS4;
+      } else {
+        // Three events at least two steps apart, so the order is never a matter of opinion.
+        const a = rand(0, n - 5), b = rand(a + 2, n - 3), c = rand(b + 2, n - 1);
+        seq = [a, b, c];
+      }
+      const t = newTask({ kind: "order", seq, steps, step: 0 });
       let jumbled;
-      do { jumbled = shuffle([a, b, c]); } while (jumbled[0] === a && jumbled[1] === b); // never already in order
-      const row = h(`<div class="myday-row">${jumbled.map((i) => myday.card(i, "button")).join("")}</div>`);
+      do { jumbled = shuffle([...seq]); } while (jumbled[0] === seq[0] && jumbled[1] === seq[1]); // never already in order
+      const four = seq.length === 4 ? " myday-four" : "";
+      const row = h(`<div class="myday-row${four}">${jumbled.map((i) => myday.card(i, "button")).join("")}</div>`);
       row.addEventListener("click", (ev) => myday.tapCard(ev.target.closest(".myday-card")));
       $("stage").replaceChildren(row);
       const g = $("ground"); g.innerHTML = "";
-      t.slots = MYDAY_STEPS.map((s) => { const el = h(`<div class="myday-slot"><i>${mydayCap(s)}</i><span></span></div>`); g.append(el); return el; });
-      setInstruction("Tap them in order: <b>first</b>, next, last", "Tap the pictures in order. What happens first?");
+      t.slots = steps.map((s) => { const el = h(`<div class="myday-slot${four}"><i>${mydayCap(s)}</i><span></span></div>`); g.append(el); return el; });
+      setInstruction(four ? "Tap them in order: <b>first</b>, second, third, last" : "Tap them in order: <b>first</b>, next, last", "Tap the pictures in order. What happens first?");
     } else if (L.kind === "near") {
       const after = Math.random() < 0.5;
       const ref = after ? rand(0, n - 2) : rand(1, n - 1);
@@ -190,24 +206,24 @@ const myday = {
     const i = +card.dataset.e, e = MYDAY_EVENTS[i];
     if (i !== t.seq[t.step]) {
       shakeEl(card);
-      miss(`${e.label}. What happens ${MYDAY_STEPS[t.step]}?`);
+      miss(`${e.label}. What happens ${t.steps[t.step]}?`);
       return;
     }
     card.classList.add("myday-done");
-    card.insertAdjacentHTML("beforeend", `<b>${mydayCap(MYDAY_STEPS[t.step])}</b>`);
+    card.insertAdjacentHTML("beforeend", `<b>${mydayCap(t.steps[t.step])}</b>`);
     const slot = t.slots[t.step];
     slot.classList.add("myday-full");
     slot.querySelector("span").textContent = e.label;
     chime(t.step);
     t.step++;
-    if (t.step === 3) win(card, "Yes! First, next, last", "Yes! You put the day in order.");
-    else say(`${e.label}. What happens ${MYDAY_STEPS[t.step]}?`);
+    if (t.step === t.seq.length) win(card, t.seq.length === 4 ? "Yes! In order" : "Yes! First, next, last", "Yes! You put the day in order.");
+    else say(`${e.label}. What happens ${t.steps[t.step]}?`);
   },
 
   voiceLines() {
     const lines = ["Tap the pictures in order. What happens first?", "Yes! You put the day in order."];
     MYDAY_EVENTS.forEach((e, i) => {
-      for (const s of MYDAY_STEPS) lines.push(`${e.label}. What happens ${s}?`);
+      for (const s of new Set([...MYDAY_STEPS, ...MYDAY_STEPS4])) lines.push(`${e.label}. What happens ${s}?`);
       if (i < MYDAY_EVENTS.length - 1) {
         lines.push(`What happens just after we ${e.verb}?`);
         lines.push(`Yes! We ${e.verb}, then we ${MYDAY_EVENTS[i + 1].verb}.`);

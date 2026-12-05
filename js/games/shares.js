@@ -11,6 +11,12 @@ const equalCuts = (n) => Array.from({ length: n + 1 }, (_, i) => i / n);
 const UNEQUAL = {
   2: [[0, 0.3, 1], [0, 0.68, 1], [0, 0.35, 1]],
   4: [[0, 0.12, 0.4, 0.7, 1], [0, 0.3, 0.45, 0.85, 1], [0, 0.2, 0.62, 0.8, 1]],
+  3: [[0, 0.18, 0.5, 1], [0, 0.5, 0.72, 1], [0, 0.2, 0.42, 1]],
+};
+// What each fraction is called, keyed "numerator/parts": [the bold words, the spoken name, "Yes! …" banner word].
+const SHARE_NAMES = {
+  "1/2": ["half", "half", "Half"], "1/4": ["a quarter", "a quarter", "A quarter"],
+  "1/3": ["a third", "a third", "A third"], "3/4": ["three quarters", "three quarters", "Three quarters"],
 };
 
 // A pizza (slices), chocolate bar or cake (strips) cut at the given boundaries (fractions 0..1).
@@ -42,20 +48,23 @@ const shares = {
     { label: "Halves", target: 2 },
     { label: "Quarters", target: 4 },
     { label: "Halves & quarters", target: 0 },
+    { label: "Thirds & three quarters", target: 0, y2: true }, // NC Y2: 1/3 and 3/4 of a shape
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true"><g transform="translate(15 0) scale(.75)">${shareSVG("pizza", equalCuts(4), [0])}</g></svg>`,
   next() {
     const L = level(shares);
-    const target = L.target || pick([2, 4]);
-    const kind = Math.random() < 0.5 ? "pick" : "shade";
-    const t = newTask({ kind, target });
+    const target = L.y2 ? pick([3, 4]) : L.target || pick([2, 4]);
+    const num = L.y2 && target === 4 ? 3 : 1; // the top level colours a third or three quarters
+    const kind = num === 3 ? "shade" : Math.random() < 0.5 ? "pick" : "shade";
+    const t = newTask({ kind, target, num });
+    const name = { 2: "halves", 3: "thirds", 4: "quarters" }[target];
 
     if (kind === "pick") {
       const kinds = shuffle(Object.keys(SHARE_KINDS));
       const cards = shuffle([
         { cuts: equalCuts(target), ok: true },
         { cuts: pick(UNEQUAL[target]), why: "unequal" },
-        { cuts: equalCuts(target === 2 ? 3 : pick([2, 3])), why: "count" },
+        { cuts: equalCuts(target === 2 ? 3 : target === 3 ? pick([2, 4]) : pick([2, 3])), why: "count" },
       ]).map((c, i) => ({ ...c, kind: kinds[i] }));
       const row = h('<div class="share-cards"></div>');
       cards.forEach((c) => {
@@ -64,12 +73,10 @@ const shares = {
         b.onclick = () => {
           if (busy) return;
           if (c.ok) {
-            win(b, target === 2 ? "Yes! Halves" : "Yes! Quarters",
-              target === 2 ? "Yes! 2 equal parts make halves." : "Yes! 4 equal parts make quarters.");
+            win(b, `Yes! ${name[0].toUpperCase()}${name.slice(1)}`, `Yes! ${target} equal parts make ${name}.`);
           } else {
             b.disabled = true; shakeEl(b);
-            miss(c.why === "unequal" ? "Those parts are not equal."
-              : target === 2 ? "Halves are 2 equal parts." : "Quarters are 4 equal parts.");
+            miss(c.why === "unequal" ? "Those parts are not equal." : `${name[0].toUpperCase()}${name.slice(1)} are ${target} equal parts.`);
           }
         };
         row.append(b);
@@ -77,11 +84,11 @@ const shares = {
       $("stage").replaceChildren(row);
       $("ground").replaceChildren();
       if (target === 2) setInstruction("Which one is cut in <b>half</b>?", "Which one is cut in half?");
-      else setInstruction("Which one is cut into <b>quarters</b>?", "Which one is cut into quarters?");
+      else setInstruction(`Which one is cut into <b>${name}</b>?`, `Which one is cut into ${name}?`);
     } else {
-      const parts = target === 2 ? pick([2, 4]) : pick([4, 8]);
-      t.need = parts / target;
-      t.shapeKind = parts === 8 ? "pizza" : pick(Object.keys(SHARE_KINDS)); // eight strips are too thin to tap
+      const parts = target === 2 ? pick([2, 4]) : target === 3 ? pick([3, 6]) : pick([4, 8]);
+      t.need = (parts / target) * num;
+      t.shapeKind = parts > 4 ? "pizza" : pick(Object.keys(SHARE_KINDS)); // six or eight strips are too thin to tap
       t.cuts = equalCuts(parts);
       t.on = new Set();
       const big = h('<div class="share-big"></div>');
@@ -96,8 +103,8 @@ const shares = {
       });
       $("stage").replaceChildren(big);
       checkRow((btn) => shares.check(btn), () => { t.on.clear(); shares.render(); });
-      if (target === 2) setInstruction("Colour <b>half</b>", "Colour half.");
-      else setInstruction("Colour <b>a quarter</b>", "Colour a quarter.");
+      const [bold, said] = SHARE_NAMES[`${num}/${target}`];
+      setInstruction(`Colour <b>${bold}</b>`, `Colour ${said}.`);
     }
   },
   render() {
@@ -105,7 +112,8 @@ const shares = {
   },
   check(btn) {
     const t = task, n = t.on.size;
-    if (n === t.need) win(btn, t.target === 2 ? "Yes! Half" : "Yes! A quarter", t.target === 2 ? "Yes! That's half." : "Yes! That's a quarter.");
+    const [, said, shown] = SHARE_NAMES[`${t.num}/${t.target}`];
+    if (n === t.need) win(btn, `Yes! ${shown}`, `Yes! That's ${said}.`);
     else { shakeEl(t.big); miss(n < t.need ? "Colour some more." : "Too much! Tap one to take it off."); }
   },
 };
@@ -117,5 +125,15 @@ shares.test = {
     for (let i = 0; i < t.need; i++) tap(task.big.querySelectorAll(".part")[i]);
     tapCheck();
   },
+};
+// Every sentence the game says (the first three levels' lines are also in tools/make_voice.py).
+shares.voiceLines = () => {
+  const lines = ["Which one is cut in half?", "Those parts are not equal.", "Colour some more.", "Too much! Tap one to take it off."];
+  for (const [target, name] of [[2, "halves"], [3, "thirds"], [4, "quarters"]]) {
+    lines.push(`${target} equal parts make ${name}.`, `${name[0].toUpperCase()}${name.slice(1)} are ${target} equal parts.`);
+    if (target > 2) lines.push(`Which one is cut into ${name}?`);
+  }
+  for (const [, said] of Object.values(SHARE_NAMES)) lines.push(`Colour ${said}.`, `That's ${said}.`);
+  return lines;
 };
 GAMES.shares = shares;
