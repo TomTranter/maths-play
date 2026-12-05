@@ -81,6 +81,9 @@ your child is sent anywhere.
   loud is where a lot of the learning happens.
 - **Sound off?** The speaker button at the top right turns all sound on and off. On an iPad, the silent switch
   can also mute it.
+- **See how they're doing.** At the bottom of the home screen, press and hold **Grown-ups** for two seconds.
+  It shows their stars, the level reached in each game (and how often they got it right first time), and the
+  questions they've missed most, so you know what to practise together. It's kept on the device only.
 - **Starting afresh:** progress lives in the browser, so clearing the website's data (or deleting and
   re-adding the home-screen icon) resets stars and levels.
 

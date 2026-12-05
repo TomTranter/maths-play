@@ -56,7 +56,7 @@ addGame(mygame);
 | `setInstruction(html, spoken)` | Shows the instruction (use `<b>` for the key word) and says `spoken`. |
 | `choices(answer, wrongs, hint, bannerText, spokenWin, {fmt, wide})` | Three big answer buttons on the grass. Handles right and wrong taps for you. |
 | `checkRow(onCheck, onClear)` | A big green **Check** button (and optional **Clear**) for build-it games. |
-| `win(el, bannerText, spokenWin)` | A right answer: stars, confetti, banner, voice, then the next round. |
+| `win(el, bannerText, spokenWin)` | A right answer: stars, confetti, banner, voice, then the next round. If the round had a wrong answer, the instruction and the banner (or spoken line, whichever has the numbers) are listed under *Missed most* in the grown-ups view, so make the banner say the answer (`Yes! 3 + 4 = 7`). |
 | `miss(hint)` | A wrong answer: a boing and a spoken hint. Never takes stars away. |
 | `say(text)` | Speak a line (Cori's recorded voice). |
 | `rand(a, b)`, `pick(arr)`, `shuffle(arr)`, `plural(n, "apple", "apples")` | Small maths helpers (`rand` includes both ends). |

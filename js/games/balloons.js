@@ -118,7 +118,7 @@ const balloons = {
       afterSpeech(task.lastSay, reduced ? 100 : 600, () => {
         fanfare(); confetti();
         if (perfect) bumpScore(2);
-        const up = advance();
+        const up = advance(task.order.join(", "));
         // Varied praise like every other game; a round with no mistakes sometimes earns "Perfect!" and always +2.
         const p = perfect && lastPraise !== "Perfect!" && Math.random() < 0.25 ? (lastPraise = "Perfect!") : praise();
         banner(up ? "Level up!" : perfect ? `${p} +2` : p);
