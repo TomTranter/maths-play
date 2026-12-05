@@ -5,7 +5,17 @@
 
 const APP_VERSION = "3.6"; // shown in the grown-ups panel, to check a tablet has the latest update
 const STORE_KEY = "balloon-pop-maths"; // original key, so existing scores carry over
-const ROUNDS_PER_LEVEL = 4;
+// Adaptive levels: every threshold in one place, to tune after watching her play (see advance()).
+// A round is "clean" when it was right first time and not slow; it lights one of the level dots.
+// A round is a "struggle" when it took several wrong tries or was slow. Anything else just doesn't count.
+const ADAPT = {
+  upAfter: 4,           // clean rounds at a level to move up (the dots on the level button)
+  slowSecs: 45,         // a round slower than this is a struggle, not clean, however it went
+  idleSecs: 180,        // slower than this she probably wandered off: the time is ignored
+  struggleMistakes: 2,  // this many wrong tries in one round is a struggle (with 3 answers, 2 means guessing)
+  dropWindow: 4,        // look at the last this many rounds at the current level…
+  dropAfter: 3,         // …and drop back a level if this many of them were struggles
+};
 const COLORS = [
   { base: "#ff4d6d", dark: "#a8123a" },
   { base: "#ff9f1c", dark: "#a85a00" },
@@ -43,8 +53,10 @@ const pick = (arr) => arr[rand(0, arr.length - 1)];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let S = { score: 0, sound: true, mode: "up", prog: {} };
-const prog = (id) => (S.prog[id] ||= { level: 0, rounds: 0 });
+let S = { score: 0, sound: true, mode: "up", adapt: true, prog: {} };
+// level, clean rounds at it (the dots), and the last few rounds there as [mistakes, seconds]
+const prog = (id) => (S.prog[id] ||= { level: 0, rounds: 0, recent: [] });
+function setLevel(p, lv) { p.level = lv; p.rounds = 0; p.recent = []; }
 function loadState() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; } }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch {} }
 
@@ -307,7 +319,7 @@ let busy = false;
 let task = null;
 let spokenInstruction = "";
 const later = (fn, ms) => { const g = gen; setTimeout(() => { if (g === gen) fn(); }, ms); };
-function newTask(fields) { gen++; busy = false; task = { mistakes: 0, ...fields }; return task; }
+function newTask(fields) { gen++; busy = false; task = { mistakes: 0, start: Date.now(), ...fields }; return task; }
 const level = (game) => game.levels[prog(game.id).level];
 
 function setInstruction(html, spoken, speak = true) {
@@ -317,13 +329,25 @@ function setInstruction(html, spoken, speak = true) {
   if (speak) say(spoken, 250);
 }
 
+// Called after every right answer. Moves up a level after ADAPT.upAfter clean rounds, back down one when
+// most recent rounds were a struggle, and otherwise stays put. Returns true for a level up (which is
+// announced); a drop back is quiet, so it never feels like a telling-off. Off when a grown-up pins the level.
 function advance() {
   const g = GAMES[route], p = prog(route);
-  p.rounds++;
+  if (!S.adapt) return false;
+  const secs = (Date.now() - (task?.start ?? Date.now())) / 1000;
+  const mistakes = task?.mistakes ?? 0;
+  const timed = secs <= ADAPT.idleSecs, slow = timed && secs > ADAPT.slowSecs;
+  if (!Array.isArray(p.recent)) p.recent = [];
+  p.recent = [...p.recent, [mistakes, timed ? Math.round(secs) : null]].slice(-ADAPT.dropWindow);
+  if (mistakes === 0 && !slow) p.rounds++;
+  const struggles = p.recent.filter(([m, t]) => m >= ADAPT.struggleMistakes || (t ?? 0) > ADAPT.slowSecs).length;
   let up = false;
-  if (p.rounds >= ROUNDS_PER_LEVEL) {
-    p.rounds = 0;
-    if (p.level < g.levels.length - 1) { p.level++; up = true; }
+  if (p.rounds >= ADAPT.upAfter) {
+    if (p.level < g.levels.length - 1) { setLevel(p, p.level + 1); up = true; }
+    else p.rounds = 0; // top level: keep going, the dots start again
+  } else if (p.level > 0 && p.recent.length >= ADAPT.dropWindow && struggles >= ADAPT.dropAfter) {
+    setLevel(p, p.level - 1);
   }
   save(); renderControls();
   return up;
@@ -426,8 +450,8 @@ function renderControls() {
   if (!g) return;
   const p = prog(g.id);
   if (p.level >= g.levels.length) p.level = 0;
-  const dots = Array.from({ length: ROUNDS_PER_LEVEL }, (_, i) => `<i class="${i < p.rounds ? "on" : ""}"></i>`).join("");
-  const chip = h(`<button class="chip" aria-label="Choose a level"><span class="chip-lvl">Level ${p.level + 1}</span><span>${g.levels[p.level].label}</span><span class="dots">${dots}</span></button>`);
+  const dots = S.adapt ? Array.from({ length: ADAPT.upAfter }, (_, i) => `<i class="${i < p.rounds ? "on" : ""}"></i>`).join("") : "";
+  const chip = h(`<button class="chip" aria-label="Choose a level"><span class="chip-lvl">Level ${p.level + 1}</span><span>${g.levels[p.level].label}</span>${dots ? `<span class="dots">${dots}</span>` : ""}</button>`);
   chip.onclick = () => { click(); openLevelPicker(g); }; // defined in main.js
   c.append(chip);
   g.extraControls?.(c);

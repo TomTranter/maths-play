@@ -30,6 +30,40 @@ function screenProblems() {
   return [...new Set(out)];
 }
 
+// The adaptive-level rules in advance() (core.js), played with made-up rounds on one game, then put back.
+function adaptProblems() {
+  const g = Object.values(GAMES).find((x) => x.levels.length >= 3);
+  if (!g) return [];
+  const out = [], was = { route, task, adapt: S.adapt, prog: JSON.stringify(prog(g.id)) }, p = prog(g.id);
+  route = g.id; S.adapt = true;
+  const play = (mistakes, secs) => { task = { mistakes, start: Date.now() - secs * 1000 }; return advance(); };
+  const expect = (what, lv, ok = true) => { if (p.level !== lv || !ok) out.push(`adaptive: ${what} (on level ${p.level + 1})`); };
+  try {
+    setLevel(p, 1);
+    for (let i = 1; i < ADAPT.upAfter; i++) play(0, 5);
+    expect("moved up too soon", 1);
+    expect("clean rounds didn't move up", 2, play(0, 5));
+    setLevel(p, 1); play(1, 5); play(0, ADAPT.slowSecs + 5);
+    expect("a mistake or a slow round counted as clean", 1, p.rounds === 0);
+    play(0, ADAPT.idleSecs + 60);
+    expect("a round left idle didn't count", 1, p.rounds === 1);
+    setLevel(p, 1);
+    for (let i = 1; i < ADAPT.dropAfter; i++) play(ADAPT.struggleMistakes, 5);
+    play(0, ADAPT.slowSecs + 5);
+    for (let i = ADAPT.dropAfter; i < ADAPT.dropWindow - 1; i++) play(1, 5);
+    expect("dropped back too soon", 1);
+    play(1, 5);
+    expect("struggling didn't drop back", 0);
+    for (let i = 0; i < ADAPT.dropWindow * 2; i++) play(ADAPT.struggleMistakes, 5);
+    expect("dropped below the first level", 0);
+    S.adapt = false; setLevel(p, 1);
+    for (let i = 0; i < ADAPT.upAfter * 2; i++) play(0, 5);
+    expect("moved while levels were pinned", 1);
+  } catch (e) { out.push(`adaptive: threw "${e.message}"`); }
+  route = was.route; task = was.task; S.adapt = was.adapt; S.prog[g.id] = JSON.parse(was.prog); save(); renderControls();
+  return out;
+}
+
 async function runSelfTest() {
   const only = new URLSearchParams(location.search).get("selftest") || "";
   const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -49,6 +83,7 @@ async function runSelfTest() {
   }
 
   const results = [];
+  if (!only) { const f = adaptProblems(); results.push({ id: "adaptive levels", status: f.length ? "FAIL" : "ok", fails: f, undeclared: [] }); }
   for (const g of Object.values(GAMES)) {
     if (only && only !== g.id) continue;
     if (typeof g.test?.answer !== "function") { if (only) results.push({ id: g.id, status: "no test hook" }); continue; }
@@ -57,7 +92,7 @@ async function runSelfTest() {
     const fails = [], before = new Set(heard);
     for (let lv = 0; lv < g.levels.length; lv++) {
       for (let r = 0; r < 3; r++) {
-        prog(g.id).level = lv; prog(g.id).rounds = 0; renderControls();
+        setLevel(prog(g.id), lv); renderControls();
         gen++; g.next(true); busy = false;
         await pause(80);
         const t = task, s0 = S.score;
