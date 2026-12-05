@@ -64,6 +64,7 @@ const farm = {
     { label: "Tally chart", chart: "tally", ask: "count" },
     { label: "Pictogram", chart: "picto", ask: "most" },
     { label: "Compare", chart: "picto", ask: "compare" },
+    { label: "Tally and compare", chart: "tally", ask: "compare2" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <rect x="4" y="6" width="112" height="78" rx="8" fill="#e6f6ea" stroke="#4a9a32" stroke-width="2"/>
@@ -118,7 +119,7 @@ const farm = {
   },
   ask() {
     const t = task, { kinds, counts } = t;
-    const ask = t.L.ask === "compare" ? pick(["more", "total"]) : t.L.ask;
+    const ask = t.L.ask === "compare" ? pick(["more", "total"]) : t.L.ask === "compare2" ? pick(["more2", "fewer", "two"]) : t.L.ask;
     if (ask === "count") {
       const i = rand(0, kinds.length - 1), pl = ANIMALS[kinds[i]].plural;
       t.answer = counts[i];
@@ -147,6 +148,25 @@ const farm = {
       t.answer = d;
       setInstruction(`How many more <b>${pa}</b> than <b>${pb}</b>?`, `Now look at the chart. How many more ${pa} than ${pb}?`);
       choices(d, distractors(d, 1, 8, [-1, 1, 2, -2]), "Count how many more are in the longer row.", `Yes! ${d} more`, `Yes! There are ${d} more ${pa} than ${pb}.`);
+    } else if (ask === "more2" || ask === "fewer") {
+      // any two rows, not just the biggest one
+      const [i, j] = shuffle(kinds.map((k, n) => n)).slice(0, 2), [a, b] = counts[i] > counts[j] ? [i, j] : [j, i];
+      const d = counts[a] - counts[b], pa = ANIMALS[kinds[a]].plural, pb = ANIMALS[kinds[b]].plural;
+      t.answer = d;
+      const hint = "Count on from the smaller number to the bigger one.";
+      if (ask === "more2") {
+        setInstruction(`How many more <b>${pa}</b> than <b>${pb}</b>?`, `Now look at the chart. How many more ${pa} than ${pb}?`);
+        choices(d, distractors(d, 1, 8, [-1, 1, 2, -2]), hint, `Yes! ${d} more`, `Yes! There are ${d} more ${pa} than ${pb}.`);
+      } else {
+        setInstruction(`How many fewer <b>${pb}</b> than <b>${pa}</b>?`, `Now look at the chart. How many fewer ${pb} than ${pa}?`);
+        choices(d, distractors(d, 1, 8, [-1, 1, 2, -2]), hint, `Yes! ${d} fewer`, `Yes! There are ${d} fewer ${pb} than ${pa}.`);
+      }
+    } else if (ask === "two") {
+      const [i, j] = shuffle(kinds.map((k, n) => n)).slice(0, 2), sum = counts[i] + counts[j];
+      const pa = ANIMALS[kinds[i]].plural, pb = ANIMALS[kinds[j]].plural;
+      t.answer = sum;
+      setInstruction(`How many <b>${pa}</b> and <b>${pb}</b> altogether?`, `Now look at the chart. How many ${pa} and ${pb} altogether?`);
+      choices(sum, distractors(sum, 2, 20, [-1, 1, -2, 2]), "Add those two rows together.", `Yes! ${sum}`, `Yes! That's ${sum} altogether.`);
     } else {
       const total = counts.reduce((x, y) => x + y, 0);
       t.answer = total;
@@ -154,6 +174,18 @@ const farm = {
       choices(total, distractors(total, 3, 30, [-1, 1, -2, 2]), "Add up all the rows.", `Yes! ${total}`, `Yes! There are ${total} animals altogether.`);
     }
   },
+};
+// Lines only the last level says (the others are in tools/make_voice.py).
+farm.voiceLines = () => {
+  const lines = ["Now look at the chart.", "Count on from the smaller number to the bigger one.", "Add those two rows together."];
+  const pls = Object.values(ANIMALS).map((a) => a.plural);
+  for (const pa of pls) for (const pb of pls) {
+    if (pa === pb) continue;
+    lines.push(`How many more ${pa} than ${pb}?`, `How many fewer ${pb} than ${pa}?`, `How many ${pa} and ${pb} altogether?`);
+    for (let d = 1; d <= 6; d++) lines.push(`There are ${d} more ${pa} than ${pb}.`, `There are ${d} fewer ${pb} than ${pa}.`);
+  }
+  for (let n = 5; n <= 15; n++) lines.push(`That's ${n} altogether.`);
+  return lines;
 };
 // Plays the right answer through the real controls (used by ?selftest).
 farm.test = {

@@ -6,6 +6,7 @@
 const U = 40; // one cube / one centimetre in drawing units
 const SNAKE_COLS = { red: "#ff4d6d", blue: "#3aa6e8", green: "#2ec27e", yellow: "#f5c400", purple: "#9b5de5" };
 const MEASURE_OBJS = ["pencil", "worm", "crayon", "train"];
+const measureDiffHint = "Find where each one ends on the ruler. Count the centimetres in between.";
 
 // Draw an object `len` units long starting at x, centred vertically on y.
 function measureObj(kind, x, y, len, color = "#ff4d6d") {
@@ -50,6 +51,7 @@ const measure = {
     { label: "Longer, shorter", kind: "compare" },
     { label: "Measure with cubes", kind: "cubes" },
     { label: "Use a ruler", kind: "ruler" },
+    { label: "How much longer?", kind: "diff" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <g transform="translate(8 14) scale(.25)">${measureObj("pencil", 0, 40, 10)}</g>
@@ -96,6 +98,7 @@ const measure = {
       choices(n, distractors(n, 1, 12, [-1, 1, -2, 2]), "Count the cubes again.", `Yes! ${n} cubes`, `Yes! The ${obj} is ${n} cubes long.`);
       return;
     }
+    if (L.kind === "diff") return measure.nextDiff(t);
     // ruler
     const n = rand(2, 12), s = Math.random() < 0.6 ? 0 : rand(1, Math.min(3, 15 - n));
     Object.assign(t, { obj, n, s });
@@ -116,6 +119,40 @@ const measure = {
     choices(n, distractors(n, 1, 15, [-1, 1, -2, 2], first),
       s ? "It doesn't start at 0. Count the centimetres from where it starts." : "Look where it starts and where it ends.",
       `Yes! ${n} cm`, `Yes! The ${obj} is ${n} centimetres long.`);
+  },
+
+  // Last level: two things on one ruler, both starting at 0. How much longer is one than the other?
+  nextDiff(t) {
+    const [long, short] = shuffle([...MEASURE_OBJS]).slice(0, 2);
+    const a = rand(5, 14), b = rand(Math.max(2, a - 9), a - 1), n = a - b;
+    Object.assign(t, { obj: long, n });
+    const ticks = Array.from({ length: 151 }, (_, i) => {
+      const x = 20 + (i / 10) * U, major = i % 10 === 0, mid = i % 5 === 0;
+      return `<line x1="${x}" y1="146" x2="${x}" y2="${146 + (major ? 18 : mid ? 12 : 7)}" stroke="#1d3557" stroke-width="${major ? 2 : 1}"/>` +
+        (major ? `<text x="${x}" y="186" text-anchor="middle" class="ruler-num">${i / 10}</text>` : "");
+    }).join("");
+    const wrap = h(`<div class="measure"><svg viewBox="0 0 ${15 * U + 40} 200" role="img" aria-label="${long} and ${short} on a ruler">
+      ${measureObj(long, 20, 52, a)}${measureObj(short, 20, 110, b)}
+      <rect x="8" y="144" width="${15 * U + 24}" height="50" rx="6" fill="#fff3c4" stroke="#e0a800" stroke-width="3"/>${ticks}
+      <line x1="20" y1="20" x2="20" y2="150" class="start-line"/>
+      <line x1="${20 + a * U}" y1="24" x2="${20 + a * U}" y2="150" class="start-line"/><line x1="${20 + b * U}" y1="84" x2="${20 + b * U}" y2="150" class="start-line"/>
+      <text x="${15 * U + 30}" y="22" text-anchor="end" class="ruler-unit">cm</text>
+    </svg></div>`);
+    $("stage").replaceChildren(wrap);
+    const q = `How much longer is the ${long} than the ${short}?`;
+    setInstruction(`How much <b>longer</b> is the ${long} than the ${short}?`, `${q} Use the ruler.`);
+    choices(n, distractors(n, 1, 14, [-1, 1, -2, 2], [a, b]), measureDiffHint,
+      `Yes! ${n} cm longer`, `Yes! The ${long} is ${plural(n, "centimetre", "centimetres")} longer.`);
+  },
+
+  // Only the sentences the last level adds (the other levels' lines are in tools/make_voice.py).
+  voiceLines() {
+    const lines = ["Use the ruler.", ...measureDiffHint.split(/(?<=[.!?]) /)];
+    for (const long of MEASURE_OBJS) {
+      for (const short of MEASURE_OBJS) if (short !== long) lines.push(`How much longer is the ${long} than the ${short}?`);
+      for (let n = 1; n <= 9; n++) lines.push(`The ${long} is ${plural(n, "centimetre", "centimetres")} longer.`);
+    }
+    return lines;
   },
 };
 // Plays the right answer through the real controls (used by ?selftest).

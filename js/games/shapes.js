@@ -48,29 +48,33 @@ const shapes = {
     { label: "Find the shape", kinds: ["circle", "triangle", "square", "rectangle"] },
     { label: "More shapes", kinds: Object.keys(SHAPES) },
     { label: "Sides & corners", kinds: null },
+    { label: "Hunt by sides", kinds: Object.keys(SHAPES), bySides: true }, // "all the shapes with 4 sides": squares and rectangles
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${shapeEl("triangle", 30, 52, 20, 0, "#ff4d6d")}${shapeEl("circle", 64, 30, 16, 0, "#3aa6e8")}${shapeEl("square", 90, 58, 16, 0, "#f5c400")}${shapeEl("hexagon", 62, 70, 12, 0, "#2ec27e")}
   </svg>`,
   next() {
     const L = level(shapes);
-    if (L.kinds) shapes.hunt(L.kinds);
+    if (L.kinds) shapes.hunt(L.kinds, !!L.bySides);
     else if (Math.random() < 0.5) shapes.count();
     else shapes.riddle();
   },
 
   // Tap every shape of one kind in a busy picture.
-  hunt(kinds) {
-    const target = pick(kinds), want = rand(2, 4);
-    let others = kinds.filter((k) => k !== target);
+  // bySides: find every shape with a number of sides (both squares and rectangles for 4), not one kind.
+  hunt(kinds, bySides = false) {
+    const sides = bySides ? pick([3, 4, 5, 6]) : null, target = bySides ? null : pick(kinds), want = bySides ? rand(3, 4) : rand(2, 4);
+    const fits = (k) => (bySides ? SHAPES[k].sides === sides : k === target);
+    let others = kinds.filter((k) => !fits(k));
     if (target === "rectangle") others = others.filter((k) => k !== "square"); // squares are rectangles too
+    const matches = kinds.filter(fits); // one of each first, so "4 sides" always has a square and a rectangle
     const cells = shuffle(Array.from({ length: 12 }, (_, i) => i)).slice(0, 10);
-    const list = shuffle([...Array(want).fill(target), ...Array.from({ length: 10 - want }, () => pick(others))]);
-    const t = newTask({ kind: "hunt", target, want, found: 0 });
+    const list = shuffle([...Array.from({ length: want }, (_, i) => matches[i] || pick(matches)), ...Array.from({ length: 10 - want }, () => pick(others))]);
+    const t = newTask({ kind: "hunt", target, sides, want, found: 0 });
     const body = list.map((k, i) => {
       const c = cells[i], cx = 50 + (c % 4) * 100 + rand(-12, 12), cy = 44 + Math.floor(c / 4) * 86 + rand(-8, 8);
       const rot = k === "circle" ? 0 : rand(-25, 25);
-      return shapeEl(k, cx, cy, rand(22, 28), rot, pick(SHAPE_COLS), `data-k="${k}" data-i="${i}"`);
+      return shapeEl(k, cx, cy, rand(22, 28), rot, pick(SHAPE_COLS), `data-k="${k}" data-s="${SHAPES[k].sides}" data-i="${i}"`);
     }).join("");
     const wrap = h(`<div class="hunt"><svg viewBox="-16 -8 432 276" role="img" aria-label="Shapes">${body}</svg></div>`);
     t.svg = wrap.querySelector("svg");
@@ -80,6 +84,7 @@ const shapes = {
     for (let i = 0; i < want; i++) tray.append(h('<div class="box sm"></div>'));
     $("ground").replaceChildren(tray);
     t.boxes = [...tray.children];
+    if (bySides) return setInstruction(`Tap all the shapes with <b>${sides} sides</b>`, `Tap all the shapes with ${sides} sides.`);
     const pl = SHAPES[target].plural;
     setInstruction(`Tap all the <b>${pl}</b>`, `Tap all the ${pl}.`);
   },
@@ -96,20 +101,21 @@ const shapes = {
   tapShape(e) {
     const t = task, el = e.target.closest(".shp") || shapes.nearest(e);
     if (!el || busy || t.kind !== "hunt" || el.classList.contains("found")) return;
-    const k = el.dataset.k;
-    if (k === t.target) {
+    const k = el.dataset.k, by = t.sides !== null;
+    if (by ? SHAPES[k].sides === t.sides : k === t.target) {
       el.classList.add("found"); el.classList.remove("hint");
       const box = t.boxes[t.found];
-      box.innerHTML = shapeIcon(t.target, el.getAttribute("fill")); box.classList.add("filled");
+      box.innerHTML = shapeIcon(k, el.getAttribute("fill")); box.classList.add("filled");
       chime(t.found); t.found++;
       if (t.found === t.want) {
+        if (by) return win(el, `Yes! ${t.want} with ${t.sides} sides`, `Yes! That's all ${t.want} shapes with ${t.sides} sides.`);
         const pl = SHAPES[t.target].plural;
         win(el, `Yes! ${t.want} ${pl}`, `Yes! That's all ${t.want} ${pl}.`);
       } else say(String(t.found));
     } else {
       shakeEl(t.svg);
-      miss(`That's ${article()} ${k}. Find ${article()} ${t.target}.`);
-      if (t.mistakes >= 2) t.svg.querySelector(`.shp[data-k="${t.target}"]:not(.found)`)?.classList.add("hint");
+      miss(by ? `That's ${article()} ${k}. Find a shape with ${t.sides} sides.` : `That's ${article()} ${k}. Find ${article()} ${t.target}.`);
+      if (t.mistakes >= 2) t.svg.querySelector(by ? `.shp[data-s="${t.sides}"]:not(.found)` : `.shp[data-k="${t.target}"]:not(.found)`)?.classList.add("hint");
     }
   },
 
@@ -158,13 +164,27 @@ shapes.test = {
   async answer() {
     const t = task;
     if (t.kind === "hunt") {
-      const els = [...t.svg.querySelectorAll(`.shp[data-k="${t.target}"]`)];
-      if (els.length !== t.want) throw new Error(`${els.length} ${t.target}s on screen but ${t.want} wanted`);
+      const els = [...t.svg.querySelectorAll(t.sides !== null ? `.shp[data-s="${t.sides}"]` : `.shp[data-k="${t.target}"]`)];
+      if (els.length !== t.want) throw new Error(`${els.length} ${t.target || `${t.sides}-sided shape`}s on screen but ${t.want} wanted`);
       for (const el of els) { tap(el); await wait(10); }
       return;
     }
     if (t.kind === "count") return tapChoice(SHAPES[t.shape].sides);
     tapChoice(t.answer);
   },
+};
+// Every sentence the game says (the first three levels' lines are also in tools/make_voice.py).
+shapes.voiceLines = () => {
+  const lines = ["What am I?", "Look again.", "Count the sides.", "Count them again.", ...Object.values(RIDDLES)];
+  for (const [one, { sides, plural: many }] of Object.entries(SHAPES)) {
+    lines.push(`Tap all the ${many}.`, `That's a ${one}.`, `Find a ${one}.`, `It's a ${one}.`);
+    for (let n = 2; n <= 4; n++) lines.push(`That's all ${n} ${many}.`);
+    if (sides) for (const what of ["sides", "corners"]) lines.push(`How many ${what} does a ${one} have?`, `A ${one} has ${sides} ${what}.`);
+  }
+  for (let s = 3; s <= 6; s++) {
+    lines.push(`Tap all the shapes with ${s} sides.`, `Find a shape with ${s} sides.`);
+    for (let n = 3; n <= 4; n++) lines.push(`That's all ${n} shapes with ${s} sides.`);
+  }
+  return lines;
 };
 GAMES.shapes = shapes;
