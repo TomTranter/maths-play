@@ -1,7 +1,7 @@
 # Number Garden 🌱
 
-**Free maths games for 5–7 year olds, built around the Year 1 and Year 2 national curriculum (England).**
-36 games, big buttons, every instruction read aloud, stars for right answers and nothing lost for wrong ones.
+**Free maths games for 5–8 year olds, built around the Year 1, 2 and 3 national curriculum (England).**
+40 games, big buttons, every instruction read aloud, stars for right answers and nothing lost for wrong ones.
 It works on an iPad, Android tablet, phone or computer, and keeps working offline.
 
 **Play it now: <https://tomtranter.github.io/maths-play/>** · [How to install it on a tablet](#how-to-install)
@@ -124,6 +124,15 @@ your child is sent anywhere.
 | Number Machine | Function machines: what comes out, what went in, what's the rule? | Y2 inverse operations |
 | Dice Dash | Dice patterns at a glance; adding two dice | Y1 subitising and addition |
 | Race Day | 1st, 2nd, 3rd: ordinal numbers in a race | Y1 ordinal numbers |
+
+**Year 3** (a separate group at the bottom of the home screen):
+
+| Game | What it practises | Curriculum |
+| --- | --- | --- |
+| Times Tables | The 3, 4 and 8 times tables, then missing numbers (? × 4 = 28) | Y3 multiplication facts |
+| Column Adding | Adding 2- and 3-digit numbers in columns, carrying a ten (and a hundred) | Y3 formal written addition |
+| Fraction Shapes | Naming and colouring fractions of shapes; tenths; equal fractions (4/8 = 1/2) | Y3 fractions |
+| Minute Clock | Telling the time to the minute; digital times; Roman numerals | Y3 time to the nearest minute |
 
 ---
 

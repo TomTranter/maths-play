@@ -161,6 +161,10 @@ button:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
   .home { gap: 10px; }
   .home h1 { font-size: 2.8rem; }
 }
+.home-year {
+  margin: 6px 0 -4px; color: var(--paper); font-size: clamp(1.6rem, 6vw, 2.2rem); line-height: 1;
+  text-shadow: 0 3px 0 var(--ink);
+}
 .tile {
   border: 0; background: var(--paper); border-radius: 26px; padding: 10px 10px 12px;
   display: flex; flex-direction: column; align-items: center; gap: 2px;

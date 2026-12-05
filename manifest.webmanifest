@@ -1,7 +1,7 @@
 {
   "name": "Number Garden",
   "short_name": "Number Garden",
-  "description": "Maths games for 5–7 year olds, following the Year 1 and Year 2 national curriculum.",
+  "description": "Maths games for 5–8 year olds, following the Year 1, 2 and 3 national curriculum.",
   "lang": "en-GB",
   "start_url": "./",
   "scope": "./",

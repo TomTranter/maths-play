@@ -16,6 +16,7 @@ const mygame = {
   id: "mygame",                        // short, unique, lowercase; also the file name and the #link
   name: "My Game",                     // shown on the home tile
   strand: "Counting to 20",            // the small line under the name (the maths it practises)
+  // year: 3,                         // optional: Year 3 games are grouped under "Year 3" on the home screen
   levels: [                            // 2–5 levels, easiest first; four right answers move up a level
     { label: "Up to 10", max: 10 },
     { label: "Up to 20", max: 20 },
