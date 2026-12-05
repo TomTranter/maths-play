@@ -1,0 +1,25 @@
+name: Self-test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: Self-test ${{ matrix.size }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        size: ["375x667", "568x320", "1024x768"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Chromium for Playwright
+        run: uv run --with playwright==1.55.0 playwright install --with-deps chromium
+      - name: Run ?selftest headless
+        run: uv run tools/selftest.py --size ${{ matrix.size }}

@@ -25,6 +25,7 @@ Maths games for 5–7 year olds (UK Year 1–2 curriculum). Plain HTML/CSS/JS se
   `audio/cori/hashes.json` (written by both tools above). Clip names don't change when re-recorded, so never skip that file.
 - **Self-test**: `python3 -m http.server 8000`, then `http://localhost:8000/?selftest` (or `?selftest=<id>`): plays
   every level via `test.answer()`, reports rounds that can't be won and sentences without a recording.
+  Headless: `uv run tools/selftest.py [id] [--size WxH]` (first time `--install`); CI runs it on each push/PR.
 
 ## Kid-facing rules
 
