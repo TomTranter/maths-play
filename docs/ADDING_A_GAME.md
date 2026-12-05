@@ -22,6 +22,7 @@ const mygame = {
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">…</svg>`,   // home tile picture
   css: `.mygame-board { … }`,          // optional styles; prefix class names with the game id
+  slowSecs: 90,                        // optional: a round slower than this counts as a struggle (default 45; raise it for long rounds)
 
   next(first) {                        // start one round; called again after every right answer.
                                        // `first` is true when the game has just been opened (or the level changed)

@@ -10,7 +10,7 @@ const STORE_KEY = "balloon-pop-maths"; // original key, so existing scores carry
 // A round is a "struggle" when it took several wrong tries or was slow. Anything else just doesn't count.
 const ADAPT = {
   upAfter: 4,           // clean rounds at a level to move up (the dots on the level button)
-  slowSecs: 45,         // a round slower than this is a struggle, not clean, however it went
+  slowSecs: 45,         // a round slower than this is a struggle, not clean, however it went (a game can set its own slowSecs)
   idleSecs: 180,        // slower than this she probably wandered off: the time is ignored
   struggleMistakes: 2,  // this many wrong tries in one round is a struggle (with 3 answers, 2 means guessing)
   dropWindow: 4,        // look at the last this many rounds at the current level…
@@ -337,11 +337,12 @@ function advance() {
   if (!S.adapt) return false;
   const secs = (Date.now() - (task?.start ?? Date.now())) / 1000;
   const mistakes = task?.mistakes ?? 0;
-  const timed = secs <= ADAPT.idleSecs, slow = timed && secs > ADAPT.slowSecs;
+  const slowSecs = g.slowSecs ?? ADAPT.slowSecs;
+  const timed = secs <= ADAPT.idleSecs, slow = timed && secs > slowSecs;
   if (!Array.isArray(p.recent)) p.recent = [];
   p.recent = [...p.recent, [mistakes, timed ? Math.round(secs) : null]].slice(-ADAPT.dropWindow);
   if (mistakes === 0 && !slow) p.rounds++;
-  const struggles = p.recent.filter(([m, t]) => m >= ADAPT.struggleMistakes || (t ?? 0) > ADAPT.slowSecs).length;
+  const struggles = p.recent.filter(([m, t]) => m >= ADAPT.struggleMistakes || (t ?? 0) > slowSecs).length;
   let up = false;
   if (p.rounds >= ADAPT.upAfter) {
     if (p.level < g.levels.length - 1) { setLevel(p, p.level + 1); up = true; }

@@ -36,6 +36,7 @@ function adaptProblems() {
   if (!g) return [];
   const out = [], was = { route, task, adapt: S.adapt, prog: JSON.stringify(prog(g.id)) }, p = prog(g.id);
   route = g.id; S.adapt = true;
+  const slowSecs = g.slowSecs ?? ADAPT.slowSecs;
   const play = (mistakes, secs) => { task = { mistakes, start: Date.now() - secs * 1000 }; return advance(); };
   const expect = (what, lv, ok = true) => { if (p.level !== lv || !ok) out.push(`adaptive: ${what} (on level ${p.level + 1})`); };
   try {
@@ -43,13 +44,13 @@ function adaptProblems() {
     for (let i = 1; i < ADAPT.upAfter; i++) play(0, 5);
     expect("moved up too soon", 1);
     expect("clean rounds didn't move up", 2, play(0, 5));
-    setLevel(p, 1); play(1, 5); play(0, ADAPT.slowSecs + 5);
+    setLevel(p, 1); play(1, 5); play(0, slowSecs + 5);
     expect("a mistake or a slow round counted as clean", 1, p.rounds === 0);
     play(0, ADAPT.idleSecs + 60);
     expect("a round left idle didn't count", 1, p.rounds === 1);
     setLevel(p, 1);
     for (let i = 1; i < ADAPT.dropAfter; i++) play(ADAPT.struggleMistakes, 5);
-    play(0, ADAPT.slowSecs + 5);
+    play(0, slowSecs + 5);
     for (let i = ADAPT.dropAfter; i < ADAPT.dropWindow - 1; i++) play(1, 5);
     expect("dropped back too soon", 1);
     play(1, 5);
