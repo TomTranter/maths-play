@@ -630,7 +630,7 @@ span.sq { display: block; }
   .panel h2 { font-size: 1.3rem; }
   .level-btn { min-height: 52px; padding: 4px 12px; font-size: 1.2rem; }
   .panel .cancel { height: 48px; }
-  .panel .adapt-toggle { min-height: 44px; padding: 2px 14px; }
+  .panel > .adapt-toggle { min-height: 44px; padding: 2px 14px; }
 }
 .level-btn {
   display: flex; align-items: center; gap: 14px; border: 3px solid var(--sky-low); border-radius: 18px;
