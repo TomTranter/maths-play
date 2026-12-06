@@ -12,7 +12,9 @@ function closeSheets() { document.querySelectorAll(".sheet").forEach((s) => s.re
 function sheet(inner) {
   closeSheets();
   const el = h(`<div class="sheet" role="dialog" aria-modal="true"><div class="panel">${inner}</div></div>`);
-  el.addEventListener("click", (e) => { if (e.target === el) el.remove(); });
+  const openedAt = performance.now();
+  // Tap outside to close, but not with the tap that lands as a finger lifts after a press-and-hold opened it.
+  el.addEventListener("click", (e) => { if (e.target === el && performance.now() - openedAt > 700) el.remove(); });
   document.body.append(el);
   return el;
 }
@@ -53,6 +55,8 @@ addEventListener("hashchange", () => { closeSheets(); show(); }); // a level lis
   S.mode = saved.mode === "down" ? "down" : "up";
   S.adapt = saved.adapt !== false;
   S.prog = saved.prog && typeof saved.prog === "object" ? saved.prog : {};
+  for (const p of Object.values(S.prog)) if (p && typeof p === "object") p.best = Math.max(+p.best || 0, +p.level || 0);
+  S.missed = Array.isArray(saved.missed) ? saved.missed.filter((m) => m && typeof m.g === "string" && m.n > 0) : [];
   save();
   show();
 })();

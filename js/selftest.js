@@ -1,7 +1,8 @@
 // Self-test: open the app with ?selftest (all games that have a test hook) or ?selftest=<id> (one game).
 // For every level it starts a round, calls game.test.answer() (which plays the right answer through the
 // real buttons), and checks a star was awarded. It also lists any spoken sentence that has no Cori
-// recording, and any sentence a game says that its voiceLines() doesn't declare.
+// recording, and any sentence a game says that its voiceLines() doesn't declare. It also checks the grown-ups
+// progress view (js/parent.js): its press-and-hold gate, that missed rounds are recorded, and that it fits.
 // Results appear in a panel on screen and in window.__selftest.
 "use strict";
 
@@ -34,7 +35,7 @@ function screenProblems() {
 function adaptProblems() {
   const g = Object.values(GAMES).find((x) => x.levels.length >= 3);
   if (!g) return [];
-  const out = [], was = { route, task, adapt: S.adapt, prog: JSON.stringify(prog(g.id)) }, p = prog(g.id);
+  const out = [], was = { route, task, adapt: S.adapt, prog: JSON.stringify(prog(g.id)), missed: JSON.stringify(S.missed || []) }, p = prog(g.id);
   route = g.id; S.adapt = true;
   const slowSecs = g.slowSecs ?? ADAPT.slowSecs;
   const play = (mistakes, secs) => { task = { mistakes, start: Date.now() - secs * 1000 }; return advance(); };
@@ -61,7 +62,7 @@ function adaptProblems() {
     for (let i = 0; i < ADAPT.upAfter * 2; i++) play(0, 5);
     expect("moved while levels were pinned", 1);
   } catch (e) { out.push(`adaptive: threw "${e.message}"`); }
-  route = was.route; task = was.task; S.adapt = was.adapt; S.prog[g.id] = JSON.parse(was.prog); save(); renderControls();
+  route = was.route; task = was.task; S.adapt = was.adapt; S.prog[g.id] = JSON.parse(was.prog); S.missed = JSON.parse(was.missed); save(); renderControls();
   return out;
 }
 
@@ -114,6 +115,7 @@ async function runSelfTest() {
     results.push({ id: g.id, status: fails.length ? "FAIL" : "ok", fails: [...new Set(fails)], undeclared });
   }
   location.hash = "";
+  if (!only || only === "parent") results.push(await testParentView(pause));
 
   const noVoice = [...new Set([...heard].flatMap(sentences).filter((s) => clipMap && !clipMap[clipKey(s)]))];
   window.__selftest = { results, noVoice };
@@ -131,4 +133,68 @@ async function runSelfTest() {
     (noVoice.length ? `<br>${noVoice.slice(0, 40).map(esc).join(" · ")}<br>Run <code>uv run tools/make_voice.py</code>.` : "") + "</p>" +
     `<button onclick="this.parentElement.remove()">Close</button>`;
   document.body.append(panel);
+}
+
+// The grown-ups view: a tap or short press must not open it, a long press must; a round won after a wrong answer
+// must be listed with its question; and the panel must fit the screen. Progress is put back afterwards.
+async function testParentView(pause) {
+  const fails = [], saved = JSON.stringify(S);
+  const press = async (el, ms) => {
+    el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    await pause(ms);
+    el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  };
+  const homeButton = async () => { location.hash = ""; await pause(150); return document.querySelector("#stage .home .grownups"); };
+  try {
+    let btn = await homeButton();
+    if (!btn) throw new Error("no Grown-ups button on the home screen");
+    tap(btn); await press(btn, 300); await pause(PARENT_HOLD_MS + 200);
+    if (document.querySelector(".parent-view")) fails.push("a tap or short press opened the grown-ups view");
+    closeSheets();
+
+    // Lose a round's first answer, then win it, in the balloons (own win path) and a game that uses win().
+    S.missed = [];
+    const missedIn = [];
+    for (const g of [GAMES.balloons, GAMES.croc].filter((x) => x?.test?.answer)) {
+      location.hash = g.id; await pause(150);
+      prog(g.id).level = 0; prog(g.id).rounds = 0; renderControls();
+      gen++; g.next(true); busy = false; await pause(80);
+      const t = task, p = prog(g.id), played = p.played || 0, stars = p.stars || 0;
+      miss("Not quite.");
+      await g.test.answer();
+      for (let i = 0; i < 160 && task === t; i++) await pause(50);
+      const m = S.missed.find((x) => x.g === g.id);
+      if (!m) { fails.push(`${g.id}: a round with a wrong answer wasn't recorded as missed`); continue; }
+      if (!m.q || !m.a) fails.push(`${g.id}: missed round recorded without its question or answer (${JSON.stringify(m)})`);
+      if ((p.played || 0) !== played + 1) fails.push(`${g.id}: rounds played didn't go up`);
+      if ((p.stars || 0) <= stars) fails.push(`${g.id}: the game's stars didn't go up`);
+      missedIn.push([g, m]);
+    }
+
+    btn = await homeButton();
+    await press(btn, PARENT_HOLD_MS + 200);
+    const v = document.querySelector(".parent-view");
+    if (!v) throw new Error("holding Grown-ups didn't open the progress view");
+    const text = v.textContent;
+    if (!text.includes(`${S.score} stars altogether`)) fails.push("the view doesn't show the star total");
+    for (const [g, m] of missedIn) {
+      if (!text.includes(g.name)) fails.push(`the view doesn't list ${g.name} under levels reached`);
+      if (!text.includes(m.a)) fails.push(`the view doesn't list the missed ${g.id} question (${m.q} → ${m.a})`);
+    }
+    const panel = v.querySelector(".panel").getBoundingClientRect(), close = v.querySelector(".cancel");
+    if (panel.top < -1 || panel.left < -1 || panel.bottom > innerHeight + 1 || panel.right > innerWidth + 1) fails.push(`the progress view doesn't fit at ${innerWidth}×${innerHeight}`);
+    const cr = close.getBoundingClientRect();
+    if (cr.height < 40 || cr.bottom > innerHeight + 1) fails.push(`Close isn't reachable at ${innerWidth}×${innerHeight}`);
+    const sc = v.querySelector(".gu-scroll");
+    if (sc.scrollWidth > sc.clientWidth + 1) fails.push(`the progress view scrolls sideways at ${innerWidth}×${innerHeight}`);
+    tap(close); await pause(50);
+    if (document.querySelector(".parent-view")) fails.push("Close didn't close the progress view");
+  } catch (e) {
+    fails.push(e.message);
+  } finally {
+    closeSheets();
+    S = JSON.parse(saved); save(); renderControls();
+    location.hash = ""; await pause(100);
+  }
+  return { id: "parent view", status: fails.length ? "FAIL" : "ok", fails, undeclared: [] };
 }

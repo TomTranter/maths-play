@@ -53,8 +53,10 @@ const pick = (arr) => arr[rand(0, arr.length - 1)];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let S = { score: 0, sound: true, mode: "up", adapt: true, prog: {} };
-// level, clean rounds at it (the dots), and the last few rounds there as [mistakes, seconds]
+let S = { score: 0, sound: true, mode: "up", adapt: true, prog: {}, missed: [] };
+// Per game: level (current, 0-based), rounds (clean rounds at it: the dots), recent (the last few rounds there as
+// [mistakes, seconds]), best (highest level reached by playing), stars, played (rounds won) and firstTry (won with
+// no wrong answer). The last four are shown in the grown-ups view (js/parent.js).
 const prog = (id) => (S.prog[id] ||= { level: 0, rounds: 0, recent: [] });
 function setLevel(p, lv) { p.level = lv; p.rounds = 0; p.recent = []; }
 function loadState() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; } }
@@ -308,7 +310,9 @@ function shakeEl(el) {
   el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-10px)" }, { transform: "translateX(10px)" }, { transform: "translateX(-6px)" }, { transform: "translateX(0)" }], { duration: 350 });
 }
 function bumpScore(by) {
-  S.score += by; save(); $("score").textContent = S.score;
+  S.score += by;
+  if (route) prog(route).stars = (prog(route).stars || 0) + by;
+  save(); $("score").textContent = S.score;
   const b = $("scoreBox"); b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump");
 }
 
@@ -329,12 +333,16 @@ function setInstruction(html, spoken, speak = true) {
   if (speak) say(spoken, 250);
 }
 
-// Called after every right answer. Moves up a level after ADAPT.upAfter clean rounds, back down one when
-// most recent rounds were a struggle, and otherwise stays put. Returns true for a level up (which is
-// announced); a drop back is quiet, so it never feels like a telling-off. Off when a grown-up pins the level.
-function advance() {
+// Called after every right answer. `answer` is a short label for the round (such as "12" or "3 × 4 = 12"), kept
+// with the question if the round had a wrong answer, for the grown-ups view. Moves up a level after ADAPT.upAfter
+// clean rounds, back down one when most recent rounds were a struggle, and otherwise stays put. Returns true for
+// a level up (which is announced); a drop back is quiet, so it never feels like a telling-off. Levels don't move
+// when a grown-up pins them.
+function advance(answer = "") {
   const g = GAMES[route], p = prog(route);
-  if (!S.adapt) return false;
+  noteRound(p, answer);
+  p.best = Math.max(p.best || 0, p.level);
+  if (!S.adapt) { save(); return false; }
   const secs = (Date.now() - (task?.start ?? Date.now())) / 1000;
   const mistakes = task?.mistakes ?? 0;
   const slowSecs = g.slowSecs ?? ADAPT.slowSecs;
@@ -350,9 +358,29 @@ function advance() {
   } else if (p.level > 0 && p.recent.length >= ADAPT.dropWindow && struggles >= ADAPT.dropAfter) {
     setLevel(p, p.level - 1);
   }
+  p.best = Math.max(p.best || 0, p.level);
   save(); renderControls();
   return up;
 }
+
+// Questions missed: one entry per game + question + answer, counted once per round however many wrong taps.
+// Stays on this device (localStorage, like the stars); capped so it can't grow without end.
+const MISSED_MAX = 200;
+function noteRound(p, answer) {
+  p.played = (p.played || 0) + 1;
+  if (!task?.mistakes) { p.firstTry = (p.firstTry || 0) + 1; return; }
+  const q = $("sayText").textContent.replace(/\s+/g, " ").trim();
+  const list = (S.missed ||= []);
+  let m = list.find((x) => x.g === route && x.q === q && x.a === answer);
+  if (!m) list.push((m = { g: route, q, a: answer, n: 0 }));
+  m.n++; m.t = Date.now();
+  if (list.length > MISSED_MAX) {
+    list.sort((x, y) => y.n - x.n || y.t - x.t);
+    list.length = MISSED_MAX;
+  }
+}
+// "Yes! 3 + 4 = 7" -> "3 + 4 = 7": the answer part of a win line.
+const answerOf = (line) => String(line).replace(/^(Yes|Brilliant|Spot on|Close|Great job|Well done|That's right|Fantastic)!\s*/i, "").replace(/[.!]+$/, "").trim();
 
 // Moves on only once the line has been fully spoken and a minimum celebration time has passed.
 function afterSpeech(speech, minMs, fn) {
@@ -376,11 +404,13 @@ function win(el, text, spoken) {
   floatText("plus", "+" + pts, r.left + r.width / 2, r.top);
   bumpScore(pts); fanfare(); confetti();
   task.onWin?.();
+  // the banner is usually the short answer; when it has no numbers ("Found the star") the spoken line may
+  const ans = [answerOf(text), answerOf(spoken)].find((x) => /\d/.test(x)) || answerOf(text) || answerOf(spoken);
   // Games write "Yes! …"; swap the opener for a random praise in both the banner and the voice.
   const p = praise();
   text = text.replace(/^Yes!/, p);
   spoken = spoken.replace(/^(Yes|Brilliant)!/, p);
-  const up = advance();
+  const up = advance(ans);
   const lvl = GAMES[route].levels[prog(route).level].label;
   banner(up ? "Level up!" : text, 1600);
   afterSpeech(say(up ? `${spoken}. Level up! ${lvl}.` : spoken, 150), up ? 2600 : 2000, () => GAMES[route].next());
@@ -478,6 +508,7 @@ function showHome() {
     }
     home.append(tiles);
   });
+  home.append(parentButton()); // js/parent.js
   $("stage").replaceChildren(home);
 }
 
