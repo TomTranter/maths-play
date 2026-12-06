@@ -35,7 +35,7 @@ open it on wifi and leave it open, screen on, for about 5 minutes so the voice (
 | Games in a different order | Reorder the `<script src="js/games/…">` lines in `index.html` (keep `shapes` before `pattern`, `coins` before `cafe`) |
 | Easier or harder | Edit the `levels` list in that game's file (e.g. `max: 10` → `max: 5`) |
 | A new game | Use the `add-game` skill |
-| More rounds before levelling up | `ROUNDS_PER_LEVEL` in `js/core.js` |
+| More rounds before levelling up, or when to drop back | `ADAPT` in `js/core.js` (each threshold is explained there) |
 
 The repository is public, so nothing personal goes into the code or the voice. If a parent asks for their child's
 name in the app (e.g. "call it Maya's Maths"), explain that it would be public on GitHub and suggest a name

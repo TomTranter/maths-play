@@ -1,7 +1,7 @@
 # Number Garden 🌱
 
-**Free maths games for 5–7 year olds, built around the Year 1 and Year 2 national curriculum (England).**
-36 games, big buttons, every instruction read aloud, stars for right answers and nothing lost for wrong ones.
+**Free maths games for 5–8 year olds, built around the Year 1, 2 and 3 national curriculum (England).**
+40 games, big buttons, every instruction read aloud, stars for right answers and nothing lost for wrong ones.
 It works on an iPad, Android tablet, phone or computer, and keeps working offline.
 
 **Play it now: <https://tomtranter.github.io/maths-play/>** · [How to install it on a tablet](#how-to-install)
@@ -71,10 +71,12 @@ your child is sent anywhere.
 
 - **Sit with them for the first game or two.** Show them the speaker button on the instruction: tapping it
   repeats what to do, so children who can't read yet can play on their own.
-- **Little and often.** Ten minutes a day beats an hour on Saturday. Each game has three levels; four right
-  answers move up a level, so the challenge grows with them.
+- **Little and often.** Ten minutes a day beats an hour on Saturday. Levels move by themselves: four rounds
+  right first time move up a level (the dots on the level button), and if most of the last few rounds needed
+  several tries or took a long while, the game quietly drops back one, so it stays challenging but not stuck.
 - **Choose a level.** Tap the level button at the top of a game (e.g. *Level 2 · Count in 5s*) to pick any
-  level, including going back to an easier one.
+  level, including going back to an easier one. The switch under the list (*Levels change by themselves* /
+  *Levels stay where you put them*) turns the automatic moves off for every game.
 - **Mistakes are fine.** A wrong answer just gives a gentle hint and another go; stars are never taken away.
   A right answer first time earns 2 stars, after a hint 1 star.
 - **Talk about it.** Ask *"How did you know?"* or *"Can you show me on your fingers?"*. Saying the maths out
@@ -128,6 +130,15 @@ your child is sent anywhere.
 | Dice Dash | Dice patterns at a glance; adding two dice | Y1 subitising and addition |
 | Race Day | 1st, 2nd, 3rd: ordinal numbers in a race | Y1 ordinal numbers |
 
+**Year 3** (a separate group at the bottom of the home screen):
+
+| Game | What it practises | Curriculum |
+| --- | --- | --- |
+| Times Tables | The 3, 4 and 8 times tables, then missing numbers (? × 4 = 28) | Y3 multiplication facts |
+| Column Adding | Adding 2- and 3-digit numbers in columns, carrying a ten (and a hundred) | Y3 formal written addition |
+| Fraction Shapes | Naming and colouring fractions of shapes; tenths; equal fractions (4/8 = 1/2) | Y3 fractions |
+| Minute Clock | Telling the time to the minute; digital times; Roman numerals | Y3 time to the nearest minute |
+
 ---
 
 ## Make your own copy
@@ -176,6 +187,8 @@ python3 -m http.server 8000                         # open http://localhost:8000
   The self-test (`?selftest`) plays every level using the game's own `test.answer()` and reports rounds it can't win.
 - **Speak everything.** Children who can't read rely on the voice. List every sentence in `voiceLines()`;
   the self-test reports any sentence that has no recording.
+- **Headless self-test.** `uv run tools/selftest.py` (once: `--install`) runs `?selftest` in headless Chromium at
+  375×667, 568×320 and 1024×768 and fails on any problem. GitHub Actions runs it on every push and pull request.
 - **Hints, never penalties.** Use `miss("Count them again.")` for wrong answers.
 - **Think phone first.** Check it at 375×667 and on its side at 568×320, with big buttons (at least 44px).
 - **Keep sentences short and reusable.** Each different sentence is one recording, so "There are 7 apples." is
@@ -215,8 +228,9 @@ js/games/*.js             one file per game
 js/main.js, js/selftest.js  start-up; ?selftest runner
 sw.js                     offline cache for the app; js/offline.js saves the voice
 audio/cori/               the recorded voice
-tools/                    register_games.py, make_voice.py, collect_lines.mjs, game-template.js
+tools/                    register_games.py, make_voice.py, selftest.py, collect_lines.mjs, game-template.js
 docs/                     ADDING_A_GAME.md, screenshots
+.github/workflows/        selftest.yml: headless self-test on every push and PR
 .claude/skills/           add-game, publish, make-it-yours (for Claude Code)
 ```
 

@@ -31,6 +31,7 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 const robot = {
   id: "robot", name: "Robot Route", strand: "Position & direction",
+  slowSecs: 100, // tapping in a whole route, then watching the robot drive it, takes much longer than one answer
   levels: [
     { label: "Straight ahead", kind: "straight" },
     { label: "Left and right turns", kind: "turn" },
@@ -76,7 +77,9 @@ const robot = {
         const free = [];
         for (let x = 0; x < ROBOT_N; x++) for (let y = 0; y < ROBOT_N; y++) if (!same([x, y], start) && !same([x, y], goal)) free.push([x, y]);
         rocks = shuffle(free).slice(0, 4);
-        if (!robot.reachable(start, goal, rocks)) continue;
+        // reachable, and in no more steps than the strip holds (14): a long detour round the rocks can need more
+        const path = robot.solve(start, dir, goal, rocks, true);
+        if (!path || path.length > 14) continue;
         // make sure the rocks actually matter: the straight line ahead must not lead to the star
         if (robot.room(start, dir, rocks) >= 1 && same(addv(start, DIRS[dir], Math.abs(goal[0] - start[0]) + Math.abs(goal[1] - start[1])), goal)) continue;
       }
@@ -148,18 +151,6 @@ const robot = {
     let n = 0, q = addv(p, DIRS[d]);
     while (inGrid(q) && !rocks.some((r) => same(r, q))) { n++; q = addv(q, DIRS[d]); }
     return n;
-  },
-  reachable(a, b, rocks) {
-    const seen = new Set([a.join()]), queue = [a];
-    while (queue.length) {
-      const p = queue.shift();
-      if (same(p, b)) return true;
-      for (const d of DIRS) {
-        const q = addv(p, d);
-        if (inGrid(q) && !rocks.some((r) => same(r, q)) && !seen.has(q.join())) { seen.add(q.join()); queue.push(q); }
-      }
-    }
-    return false;
   },
   place(instant) {
     const t = task, el = t.robotEl;

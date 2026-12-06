@@ -1,6 +1,6 @@
 // Number Garden service worker: precache the app; network-first so updates show up straight away
 // when online, falling back to the cache offline. Bump CACHE when the ASSETS list changes.
-const CACHE = "number-garden-v13";
+const CACHE = "number-garden-v14";
 const APP_CACHE = /^number-garden-v\d+$/; // only ever delete our own: other sites can share this origin
 const VOICE = "number-garden-voice"; // the clips, filled by js/offline.js; not cleared by app updates
 const ASSETS = [
@@ -59,6 +59,10 @@ const ASSETS = [
   "js/games/sorting.js",
   "js/games/tenbridge.js",
   "js/games/words.js",
+  "js/games/tables.js",
+  "js/games/columns.js",
+  "js/games/shapefrac.js",
+  "js/games/minutes.js",
 ];
 
 // Up to 3.1 the clips lived in the app cache: move them across before that cache is deleted.

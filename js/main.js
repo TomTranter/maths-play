@@ -19,10 +19,12 @@ function sheet(inner) {
   return el;
 }
 
-// Level list for one game: pick any level; it starts fresh from there.
+// Level list for one game: pick any level; it starts fresh from there. Levels also move up and down by
+// themselves (advance() in core.js); the switch below pins them where a grown-up puts them, in every game.
 function openLevelPicker(g) {
   const p = prog(g.id);
-  const el = sheet(`<h2></h2><p class="note">Choose a level</p><div class="level-list"></div><button class="soft cancel">Close</button>
+  const el = sheet(`<h2></h2><p class="note">Choose a level</p><div class="level-list"></div>
+    <button class="soft adapt-toggle" aria-pressed="false"></button><button class="soft cancel">Close</button>
     <p class="note version">Number Garden ${APP_VERSION}</p>`);
   el.querySelector("h2").textContent = g.name;
   const list = el.querySelector(".level-list");
@@ -30,11 +32,18 @@ function openLevelPicker(g) {
     const b = h(`<button class="level-btn${i === p.level ? " on" : ""}"><span class="lvl-num">${i + 1}</span><span class="lvl-name"></span></button>`);
     b.querySelector(".lvl-name").textContent = L.label;
     b.onclick = () => {
-      p.level = i; p.rounds = 0; save(); el.remove(); click();
+      setLevel(p, i); save(); el.remove(); click();
       renderControls(); g.next(true);
     };
     list.append(b);
   });
+  const adapt = el.querySelector(".adapt-toggle");
+  const showAdapt = () => {
+    adapt.setAttribute("aria-pressed", S.adapt);
+    adapt.textContent = S.adapt ? "Levels change by themselves" : "Levels stay where you put them";
+  };
+  adapt.onclick = () => { S.adapt = !S.adapt; save(); click(S.adapt); showAdapt(); renderControls(); };
+  showAdapt();
   el.querySelector(".cancel").onclick = () => el.remove();
 }
 addEventListener("hashchange", () => { closeSheets(); show(); }); // a level list left open by Back would start a game on the home screen
@@ -44,6 +53,7 @@ addEventListener("hashchange", () => { closeSheets(); show(); }); // a level lis
   S.score = +saved.score || 0;
   S.sound = saved.sound !== false;
   S.mode = saved.mode === "down" ? "down" : "up";
+  S.adapt = saved.adapt !== false;
   S.prog = saved.prog && typeof saved.prog === "object" ? saved.prog : {};
   for (const p of Object.values(S.prog)) if (p && typeof p === "object") p.best = Math.max(+p.best || 0, +p.level || 0);
   S.missed = Array.isArray(saved.missed) ? saved.missed.filter((m) => m && typeof m.g === "string" && m.n > 0) : [];
