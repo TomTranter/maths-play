@@ -175,6 +175,8 @@ python3 -m http.server 8000                         # open http://localhost:8000
   The self-test (`?selftest`) plays every level using the game's own `test.answer()` and reports rounds it can't win.
 - **Speak everything.** Children who can't read rely on the voice. List every sentence in `voiceLines()`;
   the self-test reports any sentence that has no recording.
+- **Headless self-test.** `uv run tools/selftest.py` (once: `--install`) runs `?selftest` in headless Chromium at
+  375×667, 568×320 and 1024×768 and fails on any problem. GitHub Actions runs it on every push and pull request.
 - **Hints, never penalties.** Use `miss("Count them again.")` for wrong answers.
 - **Think phone first.** Check it at 375×667 and on its side at 568×320, with big buttons (at least 44px).
 - **Keep sentences short and reusable.** Each different sentence is one recording, so "There are 7 apples." is
@@ -214,8 +216,9 @@ js/games/*.js             one file per game
 js/main.js, js/selftest.js  start-up; ?selftest runner
 sw.js                     offline cache for the app; js/offline.js saves the voice
 audio/cori/               the recorded voice
-tools/                    register_games.py, make_voice.py, collect_lines.mjs, game-template.js
+tools/                    register_games.py, make_voice.py, selftest.py, collect_lines.mjs, game-template.js
 docs/                     ADDING_A_GAME.md, screenshots
+.github/workflows/        selftest.yml: headless self-test on every push and PR
 .claude/skills/           add-game, publish, make-it-yours (for Claude Code)
 ```
 
