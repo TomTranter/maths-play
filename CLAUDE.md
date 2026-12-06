@@ -1,6 +1,6 @@
 # Number Garden — working notes
 
-Maths games for 5–7 year olds (UK Year 1–2 curriculum). Plain HTML/CSS/JS served by GitHub Pages; see README.md.
+Maths games for 5–8 year olds (UK Year 1–3 curriculum; Year 3 games carry `year: 3` and get their own home-screen group). Plain HTML/CSS/JS served by GitHub Pages; see README.md.
 
 ## Skills (in `.claude/skills/`)
 
