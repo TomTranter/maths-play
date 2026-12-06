@@ -71,10 +71,12 @@ your child is sent anywhere.
 
 - **Sit with them for the first game or two.** Show them the speaker button on the instruction: tapping it
   repeats what to do, so children who can't read yet can play on their own.
-- **Little and often.** Ten minutes a day beats an hour on Saturday. Each game has three levels; four right
-  answers move up a level, so the challenge grows with them.
+- **Little and often.** Ten minutes a day beats an hour on Saturday. Levels move by themselves: four rounds
+  right first time move up a level (the dots on the level button), and if most of the last few rounds needed
+  several tries or took a long while, the game quietly drops back one, so it stays challenging but not stuck.
 - **Choose a level.** Tap the level button at the top of a game (e.g. *Level 2 · Count in 5s*) to pick any
-  level, including going back to an easier one.
+  level, including going back to an easier one. The switch under the list (*Levels change by themselves* /
+  *Levels stay where you put them*) turns the automatic moves off for every game.
 - **Mistakes are fine.** A wrong answer just gives a gentle hint and another go; stars are never taken away.
   A right answer first time earns 2 stars, after a hint 1 star.
 - **Talk about it.** Ask *"How did you know?"* or *"Can you show me on your fingers?"*. Saying the maths out

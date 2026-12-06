@@ -16,12 +16,13 @@ const mygame = {
   id: "mygame",                        // short, unique, lowercase; also the file name and the #link
   name: "My Game",                     // shown on the home tile
   strand: "Counting to 20",            // the small line under the name (the maths it practises)
-  levels: [                            // 2–5 levels, easiest first; four right answers move up a level
+  levels: [                            // 2–5 levels, easiest first; the core moves up and down them (ADAPT in core.js)
     { label: "Up to 10", max: 10 },
     { label: "Up to 20", max: 20 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">…</svg>`,   // home tile picture
   css: `.mygame-board { … }`,          // optional styles; prefix class names with the game id
+  slowSecs: 90,                        // optional: a round slower than this counts as a struggle (default 45; raise it for long rounds)
 
   next(first) {                        // start one round; called again after every right answer.
                                        // `first` is true when the game has just been opened (or the level changed)
