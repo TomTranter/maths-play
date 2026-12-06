@@ -31,6 +31,7 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 
 const robot = {
   id: "robot", name: "Robot Route", strand: "Position & direction",
+  slowSecs: 100, // tapping in a whole route, then watching the robot drive it, takes much longer than one answer
   levels: [
     { label: "Straight ahead", kind: "straight" },
     { label: "Left and right turns", kind: "turn" },
