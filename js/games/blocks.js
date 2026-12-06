@@ -14,17 +14,20 @@ function blocksLine(n) {
 
 const blocks = {
   id: "blocks", name: "Sticks & Blocks", strand: "Tens and ones",
-  levels: [{ label: "Up to 20", max: 20 }, { label: "Up to 50", max: 50 }, { label: "Up to 99", max: 99 }],
+  levels: [{ label: "Up to 20", max: 20 }, { label: "Up to 50", max: 50 }, { label: "Up to 99", max: 99 },
+    { label: "Another way", max: 99, split: true }],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     ${[20, 40].map((x) => `<rect x="${x}" y="8" width="14" height="74" rx="2" fill="#3aa6e8" stroke="#13558a" stroke-width="2"/>` + Array.from({ length: 9 }, (_, i) => `<path d="M${x} ${8 + 7.4 * (i + 1)}h14" stroke="#13558a"/>`).join("")).join("")}
     ${[[70, 68], [86, 68], [70, 52]].map(([x, y]) => `<rect x="${x}" y="${y}" width="14" height="14" rx="2" fill="#3aa6e8" stroke="#13558a" stroke-width="2"/>`).join("")}
   </svg>`,
   next() {
-    const max = level(blocks).max;
+    const L = level(blocks), max = L.max;
     const kind = Math.random() < 0.6 ? "make" : "read";
-    const target = rand(kind === "make" ? 5 : 11, max);
-    const t = newTask({ kind, target, tens: 0, ones: 0 });
+    // Another way: one ten fewer and ten more ones, e.g. 34 is 2 tens and 14 ones.
+    const target = rand(L.split ? 20 : kind === "make" ? 5 : 11, max);
+    const t = newTask({ kind, target, tens: 0, ones: 0, split: !!L.split, wantTens: Math.floor(target / 10) - 1 });
     if (kind === "read") { t.tens = Math.floor(target / 10); t.ones = target % 10; }
+    if (kind === "read" && L.split) { t.tens--; t.ones += 10; }
 
     const board = h(`<div class="pv ${kind === "read" ? "readonly" : ""}">
       <div class="pv-col">
@@ -44,15 +47,19 @@ const blocks = {
     $("stage").replaceChildren(board);
     blocks.render();
 
-    if (kind === "make") {
+    if (kind === "make" && L.split) {
+      setInstruction(`Make <b>${target}</b> with <b>${plural(t.wantTens, "ten", "tens")}</b>`, `Make ${target} with ${plural(t.wantTens, "ten", "tens")}.`);
+      checkRow((btn) => blocks.check(btn), () => { t.tens = 0; t.ones = 0; blocks.render(); });
+    } else if (kind === "make") {
       setInstruction(`Make <b>${target}</b>`, `Make ${target}`);
       checkRow((btn) => blocks.check(btn), () => { t.tens = 0; t.ones = 0; blocks.render(); });
     } else {
       setInstruction("What number is this?", "What number is this? Count the tens, then the ones.");
       const swapped = (target % 10) * 10 + Math.floor(target / 10);
       t.onWin = () => board.classList.add("reveal");
-      choices(target, distractors(target, 1, max, [-10, 10, -1, 1], [swapped]),
-        "Count the sticks first. Each stick is ten.", `Yes! ${target}`, `Yes! ${blocksLine(target)}.`);
+      // Another way: the likely slip is reading 2 tens and 14 ones as 24, so offer target − 10 first.
+      choices(target, distractors(target, 1, max, [-10, 10, -1, 1], L.split ? [target - 10] : [swapped]),
+        "Count the sticks first. Each stick is ten.", `Yes! ${target}`, `Yes! ${blocks.winLine(t)}.`);
     }
   },
   render(added) {
@@ -66,7 +73,7 @@ const blocks = {
     b.querySelector('[data-act="ones+"]').disabled = t.ones >= 19;
     b.querySelector('[data-act="tens-"]').disabled = t.tens === 0;
     b.querySelector('[data-act="ones-"]').disabled = t.ones === 0;
-    b.querySelector('[data-act="swap"]').hidden = ro || t.ones < 10 || t.tens >= 9;
+    b.querySelector('[data-act="swap"]').hidden = ro || t.split || t.ones < 10 || t.tens >= 9;
     const el = added === "tens" ? tm.lastElementChild : added === "ones" ? om.lastElementChild : null;
     if (el && !reduced) el.animate([{ transform: "translateY(-30px) scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "ease-out" });
   },
@@ -86,13 +93,30 @@ const blocks = {
       if (piece.classList.contains("stick")) t.tens--; else t.ones--;
       click(false); blocks.render();
     } else return;
-    if (t.ones === 10 && act === "ones+") say("Ten blocks! Swap them for a stick.");
+    if (t.ones === 10 && act === "ones+" && !t.split) say("Ten blocks! Swap them for a stick.");
   },
   check(btn) {
     const t = task, total = t.tens * 10 + t.ones;
-    if (total === t.target) {
-      win(btn, `Yes! ${t.target}`, `Yes! ${blocksLine(t.target)}.`);
+    if (total === t.target && t.split && t.tens !== t.wantTens) {
+      shakeEl(t.board); miss(`Right number! Now use ${plural(t.wantTens, "ten", "tens")}.`);
+    } else if (total === t.target) {
+      win(btn, `Yes! ${t.target}`, `Yes! ${blocks.winLine(t)}.`);
     } else { shakeEl(t.board); miss(moreOrLess(total, t.target)); }
+  },
+  // Another way: "34 is 2 tens and 14 ones"; otherwise the standard split.
+  winLine(t) {
+    if (!t.split) return blocksLine(t.target);
+    return `${t.target} is ${plural(t.wantTens, "ten", "tens")} and ${plural(t.target - 10 * t.wantTens, "one", "ones")}`;
+  },
+  // Only the new Another way level's lines; the others are in tools/make_voice.py.
+  voiceLines() {
+    const lines = [];
+    for (let n = 20; n <= 99; n++) {
+      const t = { target: n, split: true, wantTens: Math.floor(n / 10) - 1 };
+      lines.push(`Make ${n} with ${plural(t.wantTens, "ten", "tens")}.`, `Yes! ${blocks.winLine(t)}.`);
+    }
+    for (let k = 1; k <= 8; k++) lines.push(`Right number! Now use ${plural(k, "ten", "tens")}.`);
+    return lines;
   },
 };
 // Plays the right answer through the real controls (used by ?selftest).
@@ -100,8 +124,9 @@ blocks.test = {
   answer() {
     const t = task;
     if (t.kind === "read") return tapChoice(t.target);
-    for (let i = 0; i < Math.floor(t.target / 10); i++) tap(t.board.querySelector('[data-act="tens+"]'));
-    for (let i = 0; i < t.target % 10; i++) tap(t.board.querySelector('[data-act="ones+"]'));
+    const tens = t.split ? t.wantTens : Math.floor(t.target / 10);
+    for (let i = 0; i < tens; i++) tap(t.board.querySelector('[data-act="tens+"]'));
+    for (let i = 0; i < t.target - 10 * tens; i++) tap(t.board.querySelector('[data-act="ones+"]'));
     tapCheck();
   },
 };

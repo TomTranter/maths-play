@@ -31,6 +31,7 @@ const croc = {
     { label: "Numbers to 20", kind: "num", max: 20 },
     { label: "Numbers to 100", kind: "num", max: 100 },
     { label: "Sums", kind: "sum", max: 20 },
+    { label: "Sums to 100", kind: "sum100", max: 100 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <text x="18" y="58" text-anchor="middle" font-size="30" font-weight="800" fill="#1d3557" font-family="Baloo 2, sans-serif">3</text>
@@ -66,6 +67,19 @@ const croc = {
       if (L.max === 100 && !equal && Math.random() < 0.4) rv = (lv % 10) * 10 + Math.floor(lv / 10) || rv; // 43 vs 34
       if (rv === lv && !equal) rv = lv === L.max ? lv - 1 : lv + 1;
       left = `${lv}`; right = `${rv}`;
+    } else if (L.kind === "sum100") {
+      // A two-digit number add some tens or some ones (no more than 99), against a number or tens + ones.
+      const a = rand(11, 89), tens = Math.random() < 0.5 && a <= 89 - 10;
+      const b = tens ? 10 * rand(1, Math.floor((99 - a) / 10)) : rand(1, Math.min(9, 99 - a));
+      lv = a + b;
+      if (equal) { rv = lv; right = lv % 10 && Math.random() < 0.5 ? `${lv - (lv % 10)} + ${lv % 10}` : `${lv}`; }
+      else {
+        rv = lv + pick([-10, 10, -1, 1, -2, 2]);
+        if (rv < 1 || rv > 99) rv = 2 * lv - rv;
+        right = `${rv}`;
+      }
+      left = `${a} + ${b}`;
+      if (right === left) right = `${lv}`;
     } else {
       const a = rand(1, 10), b = rand(1, 10);
       lv = a + b;

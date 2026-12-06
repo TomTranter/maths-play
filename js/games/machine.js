@@ -3,6 +3,7 @@
 "use strict";
 
 const MACHINE_DOUBLE = "double";
+const MACHINE_BIG_K = [6, 7, 8, 9, 10, 20]; // what the last level adds or takes away
 // A rule is { op: "add" | "take" | "double", k }. Its label is what is written on the machine and spoken.
 const machineLabel = (r) => (r.op === "double" ? MACHINE_DOUBLE : `${r.op === "add" ? "add" : "take away"} ${r.k}`);
 const machineApply = (r, n) => (r.op === "add" ? n + r.k : r.op === "take" ? n - r.k : n * 2);
@@ -21,6 +22,7 @@ const machine = {
     { label: "What comes out?", kind: "out" },
     { label: "What went in?", kind: "in" },
     { label: "What is the rule?", kind: "rule" },
+    { label: "Bigger numbers", kind: "big" },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <path d="M36 10 H84 L72 22 H48 Z" fill="#ffd23f" stroke="#1d3557" stroke-width="3" stroke-linejoin="round"/>
@@ -85,11 +87,14 @@ const machine = {
     const L = level(machine);
     if (L.kind === "rule") return machine.nextRule();
     // Levels 1 and 2: add or take away 1 to 5, numbers 0 to 20.
-    const k = rand(1, 5);
+    // Last level: add or take away 6 to 10 or 20, numbers 10 to 50, asking for the out or the in.
+    const big = L.kind === "big", top = big ? 50 : 20;
+    const k = big ? pick(MACHINE_BIG_K) : rand(1, 5);
     const r = { op: pick(["add", "take"]), k };
-    const a = r.op === "add" ? rand(1, 20 - k) : rand(k, 20);
+    const a = big ? (r.op === "add" ? rand(10, top - k) : rand(10 + k, top)) : r.op === "add" ? rand(1, 20 - k) : rand(k, 20);
     const b = machineApply(r, a);
-    const askOut = L.kind === "out";
+    const askOut = big ? Math.random() < 0.5 : L.kind === "out";
+    const near = big ? [-1, 1, -2, 2, -10, 10] : [-1, 1, -2, 2];
     const answer = askOut ? b : a;
     const t = newTask({ answer, kind: L.kind });
     const label = machineLabel(r);
@@ -108,11 +113,11 @@ const machine = {
     if (askOut) {
       setInstruction(`<b>${a}</b> goes in. What comes <b>out</b>?`, `${a} goes in. ${ruleSay} What comes out?`);
       const wrongOp = r.op === "add" ? a - k : a + k;
-      choices(b, distractors(b, 0, 20, [-1, 1, -2, 2], [wrongOp, a]), r.op === "add" ? `Count on ${k}.` : `Count back ${k}.`, `Yes! ${b}`, `Yes! ${b} comes out.`);
+      choices(b, distractors(b, 0, top, near, [wrongOp, a]), r.op === "add" ? `Count on ${k}.` : `Count back ${k}.`, `Yes! ${b}`, `Yes! ${b} comes out.`);
     } else {
       setInstruction(`<b>${b}</b> comes out. What went <b>in</b>?`, `${b} comes out. ${ruleSay} What went in?`);
       const forward = r.op === "add" ? b + k : b - k; // the rule done again instead of undone
-      choices(a, distractors(a, 0, 20, [-1, 1, -2, 2], [forward, b]), `Undo the rule. ${r.op === "add" ? "Count back" : "Count on"} ${k}.`, `Yes! ${a}`, `Yes! ${a} went in.`);
+      choices(a, distractors(a, 0, top, near, [forward, b]), `Undo the rule. ${r.op === "add" ? "Count back" : "Count on"} ${k}.`, `Yes! ${a}`, `Yes! ${a} went in.`);
     }
   },
 
@@ -162,7 +167,8 @@ const machine = {
     ];
     for (let n = 0; n <= 20; n++) lines.push(`${n} comes out.`);
     for (let n = 1; n <= 20; n++) lines.push(`${n} goes in.`, `${n} went in.`);
-    for (let k = 1; k <= 5; k++) {
+    for (let n = 21; n <= 50; n++) lines.push(`${n} comes out.`, `${n} goes in.`, `${n} went in.`);
+    for (const k of [1, 2, 3, 4, 5, ...MACHINE_BIG_K]) {
       lines.push(`The rule is add ${k}.`, `The rule is take away ${k}.`, `Count on ${k}.`, `Count back ${k}.`);
     }
     return lines;

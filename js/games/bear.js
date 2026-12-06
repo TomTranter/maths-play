@@ -30,6 +30,7 @@ const bear = {
     { label: "Take away to 10", kind: "left", lo: 3, hi: 10 },
     { label: "Take away to 20", kind: "left", lo: 11, hi: 20 },
     { label: "How many eaten?", kind: "ate", lo: 5, hi: 20 },
+    { label: "How many at first?", kind: "start", lo: 8, hi: 20 },
   ],
   art: `<svg viewBox="0 0 120 90" aria-hidden="true">
     <g transform="translate(4 8) scale(.5)">${BEAR_FACE}<path d="M50 75 q10 9 20 0" fill="none" stroke="#1d3557" stroke-width="3.5" stroke-linecap="round"/></g>
@@ -72,7 +73,7 @@ const bear = {
     const n = rand(L.lo, Math.min(L.hi, BEAR_MAX_N));
     const k = rand(1, n - 1);
     const left = n - k;
-    const answer = L.kind === "ate" ? k : left;
+    const answer = L.kind === "ate" ? k : L.kind === "start" ? n : left;
     const t = newTask({ kind: L.kind, n, k, left, answer, ready: false });
 
     const wrap = h(`<div class="bear-wrap">
@@ -84,7 +85,9 @@ const bear = {
     t.sumEl = wrap.querySelector(".bear-sum");
     $("stage").replaceChildren(wrap);
     $("ground").replaceChildren();
-    setInstruction(`There were <b>${n}</b> cookies`, `There were ${n} cookies. Watch the bear!`);
+    // "How many at first?" doesn't say the number: the full plate is there to count, before or after.
+    if (L.kind === "start") setInstruction("Watch the bear!", "Watch the bear!");
+    else setInstruction(`There were <b>${n}</b> cookies`, `There were ${n} cookies. Watch the bear!`);
 
     // The bear eats from the end of the plate, one cookie at a time.
     const step = reduced ? 0 : Math.max(150, Math.min(340, Math.round(3000 / k)));
@@ -109,7 +112,13 @@ const bear = {
     const t = task;
     t.cookies.slice(t.left).forEach((c) => { c.classList.add("gone"); c.innerHTML = BEAR_CRUMBS; });
     t.sumEl.hidden = false;
-    if (t.kind === "ate") {
+    if (t.kind === "start") {
+      t.sumEl.innerHTML = `<b>?</b> − ${t.k} = ${t.left}`;
+      setInstruction(`The bear ate <b>${t.k}</b>. Now there are <b>${t.left}</b>. How many were there <b>at first</b>?`,
+        `The bear ate ${t.k}. ${bear.nowLine(t.left)} How many cookies were there at first?`);
+      choices(t.n, distractors(t.n, 2, BEAR_MAX_N + 2, [-1, 1, -2, 2], [pick([t.left, t.k])].filter((v) => v !== t.n)),
+        "Count the cookies and the empty spaces.", `Yes! ${t.n} − ${t.k} = ${t.left}`, `Yes! There were ${t.n} cookies.`);
+    } else if (t.kind === "ate") {
       t.sumEl.innerHTML = `${t.n} − <b>?</b> = ${t.left}`;
       setInstruction(`Now there are <b>${t.left}</b>. How many did the bear <b>eat</b>?`,
         `There were ${t.n} cookies. ${bear.nowLine(t.left)} How many did the bear eat?`);
@@ -132,8 +141,9 @@ const bear = {
     const lines = [
       "Watch the bear!", "How many are left?", "How many did the bear eat?",
       "Count the empty spaces on the plate.", "Count the cookies still on the plate.",
+      "How many cookies were there at first?", "Count the cookies and the empty spaces.",
     ];
-    for (let n = 2; n <= BEAR_MAX_N; n++) lines.push(`There were ${n} cookies.`);
+    for (let n = 2; n <= BEAR_MAX_N; n++) lines.push(`There were ${n} cookies.`, `Yes! There were ${n} cookies.`);
     for (let m = 1; m < BEAR_MAX_N; m++) {
       lines.push(`The bear ate ${m}.`, `Yes! The bear ate ${m}.`, bear.nowLine(m), `Yes! ${bear.leftLine(m)}`);
     }
